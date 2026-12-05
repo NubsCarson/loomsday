@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem('app-color-scheme');
+      if (s === 'light' || s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+    } catch (e) {}
+  </script>
+  <!-- OG:START -->
+  <title>RepoTour — 3-Minute Codebase Architecture Tour</title>
+  <meta name="description" content="Live file-tree inspection surfacing exact entrypoints, architectural layers, and onboarding reading order.">
+  <meta name="theme-color" content="#181818">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RepoTour IDE">
+  <meta property="og:title" content="RepoTour — 3-Minute Codebase Architecture Tour">
+  <meta property="og:description" content="Live file-tree inspection surfacing exact entrypoints, architectural layers, and onboarding reading order.">
+  <meta property="og:image" content="/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RepoTour — 3-Minute Codebase Architecture Tour">
+  <meta name="twitter:description" content="Live file-tree inspection surfacing exact entrypoints, architectural layers, and onboarding reading order.">
+  <meta name="twitter:image" content="/og.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <!-- OG:END -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app" data-standalone="true" data-app="repotour" data-skin="vscode">
+    <div class="boot-shell" aria-busy="true">
+      <div class="boot-mark">RepoTour</div>
+    </div>
+  </div>
+
+  <!-- Native Popover: Theme Selector (System / Dark / Light) -->
+  <div id="theme-popover" class="cs-popover" popover="auto" role="menu" aria-label="Theme preference">
+    <div class="popover-label">Appearance</div>
+    <button type="button" class="popover-item" role="menuitemradio" data-theme-choice="system">
+      <span class="popover-item-main">
+        <span class="popover-item-title">System</span>
+        <span class="popover-item-sub" id="theme-system-sub">Follow OS preference</span>
+      </span>
+      <span class="popover-check" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="popover-item" role="menuitemradio" data-theme-choice="dark">
+      <span class="popover-item-main">
+        <span class="popover-item-title">Dark</span>
+        <span class="popover-item-sub">Studio dark surfaces</span>
+      </span>
+      <span class="popover-check" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="popover-item" role="menuitemradio" data-theme-choice="light">
+      <span class="popover-item-main">
+        <span class="popover-item-title">Light</span>
+        <span class="popover-item-sub">High-contrast daylight</span>
+      </span>
+      <span class="popover-check" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <!-- Native Popover: Open in AI Deeplinks -->
+  <div id="ai-popover" class="cs-popover" popover="auto" role="menu" aria-label="Open prompt in AI">
+    <div class="popover-label">Launch with full spec</div>
+    <div id="ai-popover-list" class="popover-list"></div>
+  </div>
+
+  <!-- Native Dialog: High-DPI PNG Card / Receipt Exporter -->
+  <dialog id="card-dialog" class="cs-dialog" closedby="any" aria-labelledby="card-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="card-dialog-title" class="dialog-title">Export Share Card</h2>
+        <p id="card-dialog-sub" class="dialog-sub">High-DPI PNG rendered locally from live analysis data.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="card-dialog" aria-label="Close card dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body card-dialog-body">
+      <div class="card-preview-stage">
+        <canvas id="card-canvas" width="1200" height="760"></canvas>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary" id="card-copy-btn">Copy Image</button>
+      <button type="button" class="btn btn-primary" id="card-download-btn">Download PNG</button>
+    </div>
+  </dialog>
+
+  <!-- Native Dialog: Agent Skill & Hardware Probe Inspector -->
+  <dialog id="skill-dialog" class="cs-dialog cs-dialog-wide" closedby="any" aria-labelledby="skill-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="skill-dialog-title" class="dialog-title">RepoTour Agent Skill</h2>
+        <p id="skill-dialog-sub" class="dialog-sub">Hardware-detecting standalone skill for Antigravity, Claude Code, Codex, and Cursor.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="skill-dialog" aria-label="Close skill dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="skill-tabs" role="tablist" aria-label="Skill files">
+      <button type="button" class="skill-tab" role="tab" aria-selected="true" data-skill-tab="command">One-Line Command</button>
+      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="app">App SKILL.md</button>
+      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="general">General SKILL.md</button>
+      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="probe">probe.mjs</button>
+    </div>
+    <div class="dialog-body skill-dialog-body">
+      <div class="skill-meta-row">
+        <span id="skill-file-path" class="mono-tag">/SKILL.md</span>
+        <div class="skill-meta-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="skill-copy-btn">Copy</button>
+          <a class="btn btn-sm btn-secondary" id="skill-download-link" href="/SKILL.md" download="SKILL.md">Download</a>
+        </div>
+      </div>
+      <pre id="skill-code-view" class="code-viewer"><code>Loading skill...</code></pre>
+    </div>
+  </dialog>
+
+  <!-- Native Dialog: Share Link Created -->
+  <dialog id="share-dialog" class="cs-dialog" closedby="any" aria-labelledby="share-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="share-dialog-title" class="dialog-title">Shareable Preview Link</h2>
+        <p class="dialog-sub">Loads instantly with live playback, native chrome, and skill export.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="share-dialog" aria-label="Close share dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <label class="field-label" for="share-url-input">Share URL</label>
+      <div class="share-url-row">
+        <input id="share-url-input" class="text-input mono-input" type="text" readonly>
+        <button type="button" class="btn btn-primary" id="share-copy-btn">Copy Link</button>
+      </div>
+      <p id="share-status-note" class="dialog-note">Link copied to clipboard.</p>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary" data-close-dialog="share-dialog">Done</button>
+      <a id="share-preview-link" class="btn btn-primary" href="#">Preview Share Page</a>
+    </div>
+  </dialog>
+
+  <!-- Mobile Sidebar Sheet -->
+  <dialog id="mobile-sheet" class="cs-sheet" closedby="any" aria-labelledby="mobile-sheet-title">
+    <div class="dialog-header">
+      <h2 id="mobile-sheet-title" class="dialog-title">Workspace Panel</h2>
+      <button type="button" class="icon-btn" data-close-dialog="mobile-sheet" aria-label="Close panel">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div id="mobile-sheet-body" class="sheet-body"></div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- BOOT:START -->
+  <script id="initial-boot" type="application/json">{"mode":"app","route":"app","tool":"repotour","appName":"RepoTour","standalone":true,"origin":"http://127.0.0.1:4189"}</script>
+  <script>try{window.__APP_BOOT__=JSON.parse(document.getElementById('initial-boot').textContent)}catch(e){}</script>
+  <!-- BOOT:END -->
+  <!-- PAYLOAD:START -->
+  <!-- PAYLOAD:END -->
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

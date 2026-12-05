@@ -1,0 +1,7 @@
+{
+  "name": "@monorepo/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared standalone app server, worker, build pipeline, catalog, and live data fetchers."
+}

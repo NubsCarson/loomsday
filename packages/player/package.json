@@ -1,0 +1,7 @@
+{
+  "name": "@monorepo/player",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared 60fps HTML5 Canvas storyboard player, Web Audio SFX engine, and PNG share card exporter."
+}

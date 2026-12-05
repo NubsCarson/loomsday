@@ -1,0 +1,15 @@
+{
+  "name": "@monorepo/launchcut",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Paste a live app URL. Get a viral 35s launch video spec and render.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "build": "node build.mjs"
+  }
+}

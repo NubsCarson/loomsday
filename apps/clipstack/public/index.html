@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem('clipstack-dir-color-scheme');
+      if (s === 'light' || s === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+        document.documentElement.dataset.theme = s;
+      }
+    } catch (e) {}
+  </script>
+  <!-- OG:START -->
+  <title>ClipStack — 10 Standalone Developer Video &amp; VibeStack Apps</title>
+  <meta name="description" content="Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.">
+  <meta name="theme-color" content="#0e0e0e">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ClipStack">
+  <meta property="og:title" content="ClipStack — 10 Standalone Developer Video &amp; VibeStack Apps">
+  <meta property="og:description" content="Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.">
+  <meta property="og:image" content="/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ClipStack — 10 Standalone Developer Video &amp; VibeStack Apps">
+  <meta name="twitter:description" content="Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.">
+  <meta name="twitter:image" content="/og.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <!-- OG:END -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/" aria-label="ClipStack Directory">
+        <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.2"/>
+          <rect x="12" y="14" width="40" height="36" rx="6" stroke="currentColor" stroke-opacity="0.45" stroke-width="2.2"/>
+          <path d="M18 14V50M46 14V50" stroke="currentColor" stroke-opacity="0.22" stroke-width="2"/>
+          <path d="M12 23H18M12 32H18M12 41H18M46 23H52M46 32H52M46 41H52" stroke="currentColor" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>
+          <path d="M27.5 22.5L40 32L27.5 41.5V22.5Z" fill="currentColor"/>
+        </svg>
+        <span class="brand-name">ClipStack</span>
+        <span class="brand-badge">Directory</span>
+      </a>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-secondary" id="open-skill-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
+          <span>Universal Skill</span>
+        </button>
+        <button type="button" class="icon-btn" id="theme-trigger" popovertarget="theme-popover" aria-label="Change color theme" title="Appearance">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="kicker">10 STANDALONE APPS · UNIVERSAL SKILL.MD</div>
+      <h1 id="hero-title" class="hero-title">Drop a link or idea.<br><span>Launch the right standalone studio.</span></h1>
+      <p class="hero-sub">
+        Ten single-purpose developer video and VibeStack apps running independently with neural voiceover, real screenshots, and one hardware-detecting Agent Skill.
+      </p>
+
+      <form id="launcher-form" class="launcher-bar" autocomplete="off">
+        <label class="sr-only" for="launcher-input">Paste a GitHub repo, PR, website URL, topic, or app idea</label>
+        <div class="launcher-field">
+          <svg class="icon launcher-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input
+            id="launcher-input"
+            class="launcher-input"
+            type="text"
+            placeholder="Paste a repo (NubsCarson/meatproxy), PR URL, website, topic, or app idea..."
+            spellcheck="false"
+          >
+        </div>
+        <div class="launcher-controls">
+          <span id="detected-pill" class="detected-pill" aria-live="polite">VibeDrop · :4181</span>
+          <button type="submit" class="btn btn-primary" id="launcher-submit">
+            <span id="launcher-submit-label">Open VibeDrop</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+          </button>
+        </div>
+      </form>
+
+      <div class="sample-row" aria-label="Quick examples">
+        <span class="sample-label">Try:</span>
+        <button type="button" class="sample-chip" data-sample="NubsCarson/meatproxy">NubsCarson/meatproxy</button>
+        <button type="button" class="sample-chip" data-sample="https://meatproxy.help">meatproxy.help</button>
+        <button type="button" class="sample-chip" data-sample="Why airplanes actually stay in the air">Why airplanes stay in the air</button>
+        <button type="button" class="sample-chip" data-sample="NubsCarson">@NubsCarson</button>
+      </div>
+    </section>
+
+    <section class="directory-section" aria-labelledby="directory-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="directory-heading" class="section-title">Standalone Apps</h2>
+          <p class="section-sub">Each app runs on its own origin with its own native interface, favicon, and standalone SKILL.md.</p>
+        </div>
+        <span class="count-pill" id="app-count-pill">10 apps</span>
+      </div>
+      <div id="apps-grid" class="apps-grid"></div>
+    </section>
+
+    <section class="skill-banner" aria-labelledby="skill-banner-title">
+      <div class="skill-banner-copy">
+        <div class="kicker">UNIVERSAL HARDWARE-ADAPTIVE ENGINE</div>
+        <h2 id="skill-banner-title" class="skill-banner-title">One SKILL.md for Antigravity, Claude Code, Codex, and Cursor</h2>
+        <p class="skill-banner-sub">
+          Auto-detects CUDA, Apple Silicon MLX, or CPU via <code>probe.mjs</code>, fetches real favicons and DPR=2 screenshots via <code>media-fetch.mjs</code>, and renders verified 16:9 and 9:16 studio videos locally.
+        </p>
+      </div>
+      <div class="skill-banner-actions">
+        <button type="button" class="btn btn-secondary" id="copy-command-btn">Copy One-Line Command</button>
+        <button type="button" class="btn btn-primary" id="banner-skill-btn">Inspect Skill Suite</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>ClipStack Directory · Local Private Monorepo</span>
+      <span><a href="/SKILL.md" class="footer-link">/SKILL.md</a> · <a href="/skills/probe.mjs" class="footer-link">/skills/probe.mjs</a> · <a href="/skills/media-fetch.mjs" class="footer-link">/skills/media-fetch.mjs</a></span>
+    </div>
+  </footer>
+
+  <!-- Native Popover: Theme Selector (System / Dark / Light) -->
+  <div id="theme-popover" class="dir-popover" popover="auto" role="menu" aria-label="Theme preference">
+    <div class="popover-label">Appearance</div>
+    <button type="button" class="popover-item" role="menuitemradio" data-theme-choice="system">
+      <span class="popover-item-main">
+        <span class="popover-item-title">System</span>
+        <span class="popover-item-sub">Follow OS preference</span>
+      </span>
+      <span class="popover-check" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="popover-item" role="menuitemradio" data-theme-choice="dark">
+      <span class="popover-item-main">
+        <span class="popover-item-title">Dark</span>
+        <span class="popover-item-sub">Monochrome obsidian</span>
+      </span>
+      <span class="popover-check" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="popover-item" role="menuitemradio" data-theme-choice="light">
+      <span class="popover-item-main">
+        <span class="popover-item-title">Light</span>
+        <span class="popover-item-sub">High-contrast paper</span>
+      </span>
+      <span class="popover-check" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <!-- Native Dialog: Universal Agent Skill Modal -->
+  <dialog id="skill-dialog" class="dir-dialog" closedby="any" aria-labelledby="skill-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="skill-dialog-title" class="dialog-title">Universal Agent Skill</h2>
+        <p class="dialog-sub">Hardware-detecting cinema production and VibeStack formal-methods skill suite.</p>
+      </div>
+      <button type="button" class="icon-btn" id="close-skill-btn" aria-label="Close skill dialog">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="skill-tabs" role="tablist" aria-label="Universal skill files">
+      <button type="button" class="skill-tab" role="tab" aria-selected="true" data-skill-tab="command">One-Line Command</button>
+      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="general">General SKILL.md</button>
+      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="probe">probe.mjs</button>
+      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="media">media-fetch.mjs</button>
+    </div>
+    <div class="dialog-body">
+      <div class="skill-meta-row">
+        <span id="skill-file-path" class="mono-tag">/SKILL.md</span>
+        <div class="skill-meta-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="skill-copy-btn">Copy</button>
+          <a class="btn btn-sm btn-secondary" id="skill-download-link" href="/SKILL.md" download="SKILL.md">Download</a>
+        </div>
+      </div>
+      <pre id="skill-code-view" class="code-viewer"><code>Loading skill...</code></pre>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- BOOT:START -->
+  <script id="directory-boot" type="application/json">{"app":"clipstack","directory":true}</script>
+  <script>try{window.__DIRECTORY_BOOT__=JSON.parse(document.getElementById('directory-boot').textContent)}catch(e){}</script>
+  <!-- BOOT:END -->
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

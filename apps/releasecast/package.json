@@ -1,0 +1,15 @@
+{
+  "name": "@monorepo/releasecast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Paste a repo or release tag. Turn dev notes into a customer changelog video.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "build": "node build.mjs"
+  }
+}

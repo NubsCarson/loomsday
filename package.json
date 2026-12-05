@@ -1,0 +1,43 @@
+{
+  "name": "studio-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private local monorepo of 10 standalone developer video and VibeStack spec apps sharing zero-dependency workspace packages.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev:all": "node scripts/dev-all.mjs",
+    "build:all": "node scripts/build-all.mjs",
+    "voice:gpu": "python scripts/qwen-voice-server.py",
+    "test": "node tests/verify.mjs",
+    "check": "node --check packages/core/tools.js packages/core/fetchers.js packages/core/media.mjs packages/core/skill-bundle.mjs packages/core/tts.mjs packages/core/create-server.mjs packages/core/create-worker.mjs packages/core/build-app.mjs apps/clipstack/server.mjs apps/clipstack/worker.js apps/clipstack/build.mjs apps/clipstack/public/app.js scripts/dev-all.mjs scripts/build-all.mjs",
+    "dev:clipstack": "node apps/clipstack/server.mjs",
+    "dev:vibedrop": "node apps/vibedrop/server.mjs",
+    "dev:shiplog": "node apps/shiplog/server.mjs",
+    "dev:launchcut": "node apps/launchcut/server.mjs",
+    "dev:prwalk": "node apps/prwalk/server.mjs",
+    "dev:chalkboard": "node apps/chalkboard/server.mjs",
+    "dev:roastpage": "node apps/roastpage/server.mjs",
+    "dev:gitwrapped": "node apps/gitwrapped/server.mjs",
+    "dev:releasecast": "node apps/releasecast/server.mjs",
+    "dev:repotour": "node apps/repotour/server.mjs",
+    "dev:tldrreel": "node apps/tldrreel/server.mjs",
+    "build:clipstack": "node apps/clipstack/build.mjs",
+    "build:vibedrop": "node apps/vibedrop/build.mjs",
+    "build:shiplog": "node apps/shiplog/build.mjs",
+    "build:launchcut": "node apps/launchcut/build.mjs",
+    "build:prwalk": "node apps/prwalk/build.mjs",
+    "build:chalkboard": "node apps/chalkboard/build.mjs",
+    "build:roastpage": "node apps/roastpage/build.mjs",
+    "build:gitwrapped": "node apps/gitwrapped/build.mjs",
+    "build:releasecast": "node apps/releasecast/build.mjs",
+    "build:repotour": "node apps/repotour/build.mjs",
+    "build:tldrreel": "node apps/tldrreel/build.mjs"
+  }
+}

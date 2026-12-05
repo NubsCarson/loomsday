@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /share/
+Disallow: /api/
+
+Sitemap: http://127.0.0.1:4181/sitemap.xml

@@ -1,0 +1,7 @@
+{
+  "name": "@monorepo/skill-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hardware-adaptive local cinema and VibeStack skill engine (probe, voice, SFX, Remotion stage, and recipes)."
+}

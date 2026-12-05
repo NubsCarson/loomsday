@@ -1,0 +1,7 @@
+{
+  "name": "@monorepo/ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared standalone UI shell, 1:1 product skins, and geometric icons."
+}

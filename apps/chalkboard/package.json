@@ -1,0 +1,15 @@
+{
+  "name": "@monorepo/chalkboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Paste any topic, paper, or docs URL. Turn it into a clean visual explainer.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "build": "node build.mjs"
+  }
+}

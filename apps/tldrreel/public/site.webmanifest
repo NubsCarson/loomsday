@@ -1,0 +1,26 @@
+{
+  "name": "TLDRReel",
+  "short_name": "TLDRReel",
+  "description": "Paste an article, docs page, arXiv paper, Solana tx, or thread. Cut a 60s kinetic reel.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/favicon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
