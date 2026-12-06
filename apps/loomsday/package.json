@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Loomsday — It's like Doomsday for Loom. Standalone directory and Universal Agent Skill hub linking all 10 independent studio apps.",
+  "description": "Loomsday — It's like Doomsday for Loom. Standalone directory and Universal Agent Skill hub linking all 11 independent studio apps.",
   "engines": {
     "node": ">=20.0.0"
   },

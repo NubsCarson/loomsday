@@ -2,7 +2,7 @@
   "name": "loomsday-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Loomsday — It's like Doomsday for Loom. Open-source monorepo of 10 standalone developer video and VibeStack studios plus the Loomsday directory.",
+  "description": "Loomsday — It's like Doomsday for Loom. Open-source monorepo of 11 standalone developer video and VibeStack studios plus the Loomsday directory.",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -17,7 +17,7 @@
     "build:all": "node scripts/build-all.mjs",
     "voice:gpu": "python scripts/qwen-voice-server.py",
     "test": "node tests/verify.mjs",
-    "check": "node --check packages/core/tools.js packages/core/fetchers.js packages/core/media.mjs packages/core/skill-bundle.mjs packages/core/tts.mjs packages/core/create-server.mjs packages/core/create-worker.mjs packages/core/build-app.mjs apps/loomsday/server.mjs apps/loomsday/worker.js apps/loomsday/build.mjs apps/loomsday/public/app.js scripts/dev-all.mjs scripts/build-all.mjs",
+    "check": "node --check packages/core/tools.js packages/core/fetchers.js packages/core/media.mjs packages/core/skill-bundle.mjs packages/core/tts.mjs packages/core/create-server.mjs packages/core/create-worker.mjs packages/core/build-app.mjs packages/ui/icons.js packages/skill-engine/dayrecap-scan.mjs apps/loomsday/server.mjs apps/loomsday/worker.js apps/loomsday/build.mjs apps/loomsday/public/app.js apps/dayrecap/server.mjs apps/dayrecap/worker.js apps/dayrecap/build.mjs scripts/dev-all.mjs scripts/build-all.mjs",
     "dev:loomsday": "node apps/loomsday/server.mjs",
     "dev:vibedrop": "node apps/vibedrop/server.mjs",
     "dev:shiplog": "node apps/shiplog/server.mjs",
@@ -29,6 +29,7 @@
     "dev:releasecast": "node apps/releasecast/server.mjs",
     "dev:repotour": "node apps/repotour/server.mjs",
     "dev:tldrreel": "node apps/tldrreel/server.mjs",
+    "dev:dayrecap": "node apps/dayrecap/server.mjs",
     "build:loomsday": "node apps/loomsday/build.mjs",
     "build:vibedrop": "node apps/vibedrop/build.mjs",
     "build:shiplog": "node apps/shiplog/build.mjs",
@@ -39,6 +40,7 @@
     "build:gitwrapped": "node apps/gitwrapped/build.mjs",
     "build:releasecast": "node apps/releasecast/build.mjs",
     "build:repotour": "node apps/repotour/build.mjs",
-    "build:tldrreel": "node apps/tldrreel/build.mjs"
+    "build:tldrreel": "node apps/tldrreel/build.mjs",
+    "build:dayrecap": "node apps/dayrecap/build.mjs"
   }
 }

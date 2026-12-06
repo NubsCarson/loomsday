@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build self-contained dist/ bundles for Loomsday Directory + all 10 standalone apps (11 total).
+// Build self-contained dist/ bundles for Loomsday Directory + all 11 standalone apps (12 total).
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,7 @@ async function main() {
     });
     results.push(summary);
   }
-  console.log(`[build:all] Built all ${results.length} apps cleanly (1 directory + 10 standalone).`);
+  console.log(`[build:all] Built all ${results.length} apps cleanly (1 directory + ${TOOL_LIST.length} standalone).`);
 }
 
 main().catch((err) => {

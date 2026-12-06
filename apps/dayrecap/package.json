@@ -1,0 +1,15 @@
+{
+  "name": "@monorepo/dayrecap",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "What I did today — turn today's commits, GitHub pushes, and AI agent sessions into a 45s daily recap reel.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "build": "node build.mjs"
+  }
+}

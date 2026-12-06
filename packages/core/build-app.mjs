@@ -6,6 +6,8 @@ import path from 'node:path';
 import { getTool } from './tools.js';
 import {
   buildStandaloneSkill,
+  buildWellKnownSkillsIndex,
+  getAllowedSkillFiles,
   SHARED_SKILL_EXECUTABLES,
 } from './skill-bundle.mjs';
 
@@ -75,13 +77,30 @@ export async function buildStandaloneApp({ appId, appDir, rootDir, silent = fals
     await fs.copyFile(path.join(playerDir, file), path.join(distDir, file));
   }
 
-  // 4. Copy shared browser catalog module into dist/lib/tools.js
+  // 4. Copy shared browser catalog & agent deeplinks modules into dist/lib/
   await fs.mkdir(path.join(distDir, 'lib'), { recursive: true });
   await fs.copyFile(path.join(coreDir, 'tools.js'), path.join(distDir, 'lib', 'tools.js'));
+  await fs.copyFile(
+    path.join(coreDir, 'agent-deeplinks.js'),
+    path.join(distDir, 'lib', 'agent-deeplinks.js'),
+  );
 
-  // 5. Write standalone combined skill to dist/SKILL.md
+  // 5. Write standalone combined skill to dist/SKILL.md + Agent Skills well-known manifests
   const standaloneSkill = await buildStandaloneSkill({ appId: cleanAppId, skillEngineDir });
   await fs.writeFile(path.join(distDir, 'SKILL.md'), standaloneSkill, 'utf8');
+
+  const wellKnownIndex = buildWellKnownSkillsIndex({
+    name: tool.id,
+    description: tool.stealthMeta?.description || tool.tagline,
+    skillMarkdown: standaloneSkill,
+    files: getAllowedSkillFiles(cleanAppId).map((f) => `skills/${f}`),
+  });
+  const wellKnownJson = JSON.stringify(wellKnownIndex, null, 2);
+  for (const relDir of ['.well-known/agent-skills', '.well-known/skills']) {
+    const targetDir = path.join(distDir, ...relDir.split('/'));
+    await fs.mkdir(targetDir, { recursive: true });
+    await fs.writeFile(path.join(targetDir, 'index.json'), wellKnownJson, 'utf8');
+  }
 
   // 6. Populate dist/skills/* (executables, app recipe, and general/master skill)
   const distSkillsDir = path.join(distDir, 'skills');
@@ -111,6 +130,14 @@ export async function buildStandaloneApp({ appId, appDir, rootDir, silent = fals
     skillCount += 1;
   }
 
+  if (cleanAppId === 'dayrecap') {
+    const scanSrc = path.join(skillEngineDir, 'dayrecap-scan.mjs');
+    if (await exists(scanSrc)) {
+      await fs.copyFile(scanSrc, path.join(distSkillsDir, 'dayrecap-scan.mjs'));
+      skillCount += 1;
+    }
+  }
+
   // Copy general universal skill under general.md, master.md, and SKILL.md
   const generalSkillSrc = path.join(skillEngineDir, 'SKILL.md');
   for (const alias of ['general.md', 'master.md', 'SKILL.md']) {
@@ -123,7 +150,7 @@ export async function buildStandaloneApp({ appId, appDir, rootDir, silent = fals
     name: tool.name,
     distDir,
     publicCount,
-    sharedCount: uiFiles.length + playerFiles.length + 1,
+    sharedCount: uiFiles.length + playerFiles.length + 2,
     skillCount,
   };
 

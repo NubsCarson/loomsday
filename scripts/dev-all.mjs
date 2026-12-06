@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Spawn Loomsday Directory (:4180) and all 10 standalone apps (:4181-4189, :4191; 4190 is WHATWG Fetch/Chromium-blocked ManageSieve) and forward shutdown signals cleanly.
+// Spawn Loomsday Directory (:4180) and all 11 standalone apps (:4181-4189, :4191-4192; 4190 is WHATWG Fetch/Chromium-blocked ManageSieve) and forward shutdown signals cleanly.
 
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -31,7 +31,7 @@ const ALL_APPS = [
 function printTable() {
   const header = `${'APP'.padEnd(13)} ${'NAME'.padEnd(13)} ${'URL'.padEnd(26)} SKILL`;
   console.log('');
-  console.log('Monorepo Dev Launcher (Directory + 10 Standalone Apps)');
+  console.log(`Monorepo Dev Launcher (Directory + ${TOOL_LIST.length} Standalone Apps)`);
   console.log('='.repeat(header.length + 14));
   console.log(header);
   console.log('-'.repeat(header.length + 14));

@@ -9,6 +9,9 @@
   "observability": {
     "enabled": true
   },
+  "ai": {
+    "binding": "AI"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -18,7 +21,8 @@
       "/api/*",
       "/share/*",
       "/SKILL.md",
-      "/skills/*"
+      "/skills/*",
+      "/.well-known/*"
     ]
   },
   "d1_databases": [

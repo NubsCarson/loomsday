@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates distinct per-app monochrome geometric assets for all 10 standalone apps:
+// Generates distinct per-app monochrome geometric assets for all 11 standalone apps:
 //   apps/<slug>/public/favicon.svg
 //   apps/<slug>/public/favicon-32.png
 //   apps/<slug>/public/favicon-192.png
@@ -117,6 +117,15 @@ const FAVICON_SVG_MAP = {
   <path d="M29 25L38 31L29 37V25Z" fill="#fafafa"/>
   <path d="M28 46H36" stroke="#71717a" stroke-width="2.2" stroke-linecap="round"/>
 </svg>`,
+
+  dayrecap: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0c0d10" stroke="#272a33" stroke-width="2"/>
+  <path d="M21 18V46" stroke="#525866" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="21" cy="20" r="3.5" fill="#f5f6f8"/>
+  <circle cx="21" cy="32" r="4" fill="#f59e0b"/>
+  <circle cx="21" cy="44" r="3.5" fill="#a1a8b8"/>
+  <path d="M30 20H46M30 32H49M30 44H42" stroke="#f5f6f8" stroke-width="2.8" stroke-linecap="round"/>
+</svg>`,
 };
 
 function buildSkinPreviewMarkup(tool) {
@@ -218,6 +227,15 @@ function buildSkinPreviewMarkup(tool) {
             <div class="code-line"><span class="m">BEAT 02</span><span class="k">Core Insight</span></div>
             <div class="code-line"><span class="m">BEAT 03</span><span class="k">Takeaway</span></div>
           </div>
+        </div>`;
+    case 'dayrecap':
+      return `
+        <div class="panel-bar"><span>EDITORIAL TIMELINE</span><span class="pill-green">45S RECAP</span></div>
+        <div class="panel-body">
+          <div class="code-line"><span class="m">09:14</span><span class="k">Shipped edge voice API</span></div>
+          <div class="code-line"><span class="m">14:32</span><span class="k">Merged 4 cache fixes</span></div>
+          <div class="code-line"><span class="m">19:45</span><span class="k">3 AI agent sessions</span></div>
+          <div class="stamp">SHIPPED TODAY</div>
         </div>`;
     default:
       return '';
@@ -619,7 +637,7 @@ async function main() {
 
   await runPool(tasks, 4);
   console.log(
-    `[gen-assets] Generated 10 favicon.svg + 40 PNG assets across apps/*/public/ via ${browser ? 'headless-browser' : 'node-fallback'}.`
+    `[gen-assets] Generated ${TOOL_LIST.length} favicon.svg + ${TOOL_LIST.length * 4} PNG assets across apps/*/public/ via ${browser ? 'headless-browser' : 'node-fallback'}.`
   );
 }
 

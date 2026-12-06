@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Hardware-adaptive narration generator for local studio video skills.
+"""Hardware-adaptive neural narration generator for local studio video skills.
 
-Selects the optimal local or cloud TTS + Whisper ASR stack via probe.mjs --json
-(or direct hardware auto-detection):
-  - Tier 1 (cuda-qwen3-tts): Qwen3-TTS-12Hz-1.7B-CustomVoice + whisper-large-v3-turbo (NVIDIA >= 8GB VRAM)
-  - Tier 2 (mlx-kokoro):     mlx-audio Kokoro/Qwen3 + mlx-whisper (Apple Silicon >= 16GB RAM)
-  - Tier 3 (cpu-kokoro):     kokoro-onnx or edge-tts + faster-whisper int8 (CPU-only)
-  - Tier 4 (cloud-api):      ElevenLabs or OpenAI TTS API + Whisper alignment (opt-in)
+Selects the optimal neural TTS + Whisper ASR stack via probe.mjs --json
+(or direct hardware auto-detection) in strict quality priority order:
+  1. cuda-qwen3-tts : Qwen3-TTS-12Hz-1.7B-CustomVoice + whisper-large-v3-turbo (NVIDIA >= 8GB VRAM)
+  2. mlx-audio      : mlx-audio (Kokoro/Qwen3 MLX) + mlx-whisper (Apple Silicon)
+  3. cpu-kokoro     : kokoro-onnx (CPU neural) + faster-whisper int8
+  4. edge-tts       : edge-tts MultilingualNeural (en-US-AndrewMultilingualNeural default;
+                      canonical presets: andrew, brian, emma, ava, ryan) + faster-whisper int8
+  5. cloud-api      : Opt-in OpenAI gpt-4o-mini-tts or ElevenLabs + Whisper alignment
+
+STRICT QUALITY RULE:
+  Robotic OS TTS engines (Windows SAPI / System.Speech, espeak / espeak-ng, pyttsx3,
+  macOS say, festival, flite) are EXPLICITLY BANNED and will never be used as a fallback.
 
 Universal post-processing for every tier:
   - Silence trimming (-45 dB threshold with leading/trailing pad)
@@ -15,7 +21,7 @@ Universal post-processing for every tier:
   - Word-level timestamps aligned to script text -> lines.json and words.json
 
 Usage:
-  python skills/voice-auto.py --script script.json --out-dir voice
+  python skills/voice-auto.py --script script.json --voice andrew --out-dir voice
   python skills/voice-auto.py --test --out-dir voice
 """
 
@@ -43,6 +49,134 @@ DEFAULT_TEST_LINES = [
         "instruct": "Calm, confident, conversational developer voice. Clear diction, crisp pacing.",
     }
 ]
+
+DEFAULT_EDGE_VOICE = "en-US-AndrewMultilingualNeural"
+
+# Canonical 5 studio voice presets (shared contract with web studio + worker).
+VOICE_PRESETS: Dict[str, Dict[str, str]] = {
+    "andrew": {
+        "edge": "en-US-AndrewMultilingualNeural",
+        "edge_fallback": "en-US-AndrewNeural",
+        "kokoro": "am_adam",
+        "kokoro_lang": "en-us",
+        "mlx": "am_adam",
+        "qwen": "Ryan",
+        "openai": "ash",
+        "elevenlabs": "pNInz6obpgDQGcFmaJgB",
+    },
+    "brian": {
+        "edge": "en-US-BrianMultilingualNeural",
+        "edge_fallback": "en-US-BrianNeural",
+        "kokoro": "am_michael",
+        "kokoro_lang": "en-us",
+        "mlx": "am_michael",
+        "qwen": "Aiden",
+        "openai": "onyx",
+        "elevenlabs": "TxGEqnHWrfWFTfGW9XjX",
+    },
+    "emma": {
+        "edge": "en-US-EmmaMultilingualNeural",
+        "edge_fallback": "en-US-EmmaNeural",
+        "kokoro": "af_bella",
+        "kokoro_lang": "en-us",
+        "mlx": "af_bella",
+        "qwen": "Vivian",
+        "openai": "coral",
+        "elevenlabs": "EXAVITQu4vr4xnSDxMaL",
+    },
+    "ava": {
+        "edge": "en-US-AvaMultilingualNeural",
+        "edge_fallback": "en-US-JennyNeural",
+        "kokoro": "af_heart",
+        "kokoro_lang": "en-us",
+        "mlx": "af_heart",
+        "qwen": "Serena",
+        "openai": "sage",
+        "elevenlabs": "21m00Tcm4TlvDq8ikWAM",
+    },
+    "ryan": {
+        "edge": "en-GB-RyanNeural",
+        "edge_fallback": "en-US-AndrewMultilingualNeural",
+        "kokoro": "bm_george",
+        "kokoro_lang": "en-gb",
+        "mlx": "bm_george",
+        "qwen": "Ryan",
+        "openai": "echo",
+        "elevenlabs": "N2lVS1w4EtoT3dr4eOWO",
+    },
+}
+
+VOICE_ALIASES: Dict[str, str] = {
+    "guy": "andrew",
+    "steffan": "brian",
+}
+
+# Quality enforcement: robotic OS TTS synthesizers are explicitly banned.
+BANNED_ROBOTIC_TTS_ENGINES = (
+    "sapi",
+    "windows-sapi",
+    "system.speech",
+    "espeak",
+    "espeak-ng",
+    "pyttsx3",
+    "say",
+    "macos-say",
+    "festival",
+    "flite",
+    "pico2wave",
+)
+
+
+def assert_no_banned_tts(*values: str) -> None:
+    """Reject any request targeting banned robotic OS TTS engines (SAPI, espeak, pyttsx3, macOS say)."""
+    for raw in values:
+        token = str(raw or "").strip().lower()
+        if not token:
+            continue
+        for banned in BANNED_ROBOTIC_TTS_ENGINES:
+            if token == banned or re.search(rf"(^|[^a-z0-9]){re.escape(banned)}([^a-z0-9]|$)", token):
+                raise SystemExit(
+                    f"Error: '{raw}' is banned by studio voice quality rules. "
+                    "Robotic OS TTS (Windows SAPI, espeak, pyttsx3, macOS say) is never permitted. "
+                    "Use neural TTS: Qwen3-TTS, mlx-audio, kokoro-onnx, edge-tts MultilingualNeural, "
+                    "or opt-in OpenAI gpt-4o-mini-tts / ElevenLabs."
+                )
+
+
+def resolve_voice_preset(raw_voice: str) -> Tuple[str, Dict[str, str], Optional[str]]:
+    """Resolve canonical voice ID (andrew, brian, emma, ava, ryan) or alias (guy, steffan).
+    Returns (canonical_id, preset_dict, explicit_override_or_none)."""
+    cleaned = str(raw_voice or "").strip()
+    if not cleaned:
+        return "andrew", VOICE_PRESETS["andrew"], None
+    key = VOICE_ALIASES.get(cleaned.lower(), cleaned.lower())
+    if key in VOICE_PRESETS:
+        return key, VOICE_PRESETS[key], None
+    for cid, preset in VOICE_PRESETS.items():
+        if cleaned.lower() in (preset["edge"].lower(), preset["edge_fallback"].lower()):
+            return cid, preset, None
+    return "andrew", VOICE_PRESETS["andrew"], cleaned
+
+
+def discover_kokoro_paths(
+    model_arg: Optional[str], voices_arg: Optional[str]
+) -> Tuple[Optional[str], Optional[str]]:
+    home_cache = Path.home() / ".cache" / "kokoro"
+    model_candidates = [
+        model_arg,
+        os.environ.get("KOKORO_MODEL_PATH"),
+        str(home_cache / "kokoro-v1.0.onnx"),
+        str(Path.cwd() / ".cache" / "kokoro" / "kokoro-v1.0.onnx"),
+    ]
+    voices_candidates = [
+        voices_arg,
+        os.environ.get("KOKORO_VOICES_PATH"),
+        str(home_cache / "voices-v1.0.bin"),
+        str(Path.cwd() / ".cache" / "kokoro" / "voices-v1.0.bin"),
+    ]
+    model_path = next((p for p in model_candidates if p and os.path.exists(p)), None)
+    voices_path = next((p for p in voices_candidates if p and os.path.exists(p)), None)
+    return model_path, voices_path
 
 
 def resolve_ffmpeg() -> Optional[str]:
@@ -388,20 +522,42 @@ class MlxBackend:
 
 
 class CpuBackend:
-    """Tier 3: CPU-only -> kokoro-onnx (or edge-tts fallback) + faster-whisper int8."""
+    """Tier 3/4: CPU neural -> kokoro-onnx first, then edge-tts MultilingualNeural + faster-whisper int8.
+    Robotic OS TTS (Windows SAPI, espeak, pyttsx3, macOS say) is strictly banned."""
 
-    def __init__(self, voice: str, model_path: Optional[str], voices_path: Optional[str], asr_model: str):
-        self.voice = voice
+    def __init__(
+        self,
+        voice: str,
+        model_path: Optional[str],
+        voices_path: Optional[str],
+        asr_model: str,
+        force_edge: bool = False,
+    ):
+        canonical_id, preset, custom_override = resolve_voice_preset(voice)
+        self.voice_id = canonical_id
+        self.preset = preset
+        self.custom_override = custom_override
+        self.kokoro_voice = custom_override if (custom_override and "_" in custom_override) else preset["kokoro"]
+        self.kokoro_lang = preset["kokoro_lang"]
+        self.edge_voice = (
+            custom_override
+            if (custom_override and "-" in custom_override)
+            else preset.get("edge", DEFAULT_EDGE_VOICE)
+        )
+        self.edge_fallback = preset.get("edge_fallback", DEFAULT_EDGE_VOICE)
         self.engine_name = "edge-tts"
+        self.voice = self.edge_voice
         self.kokoro = None
         self.asr = None
 
-        if model_path and voices_path and os.path.exists(model_path) and os.path.exists(voices_path):
+        resolved_model, resolved_voices = discover_kokoro_paths(model_path, voices_path)
+        if not force_edge and resolved_model and resolved_voices:
             try:
                 from kokoro_onnx import Kokoro  # type: ignore
 
-                self.kokoro = Kokoro(model_path, voices_path)
+                self.kokoro = Kokoro(resolved_model, resolved_voices)
                 self.engine_name = "kokoro-onnx"
+                self.voice = self.kokoro_voice
             except Exception:
                 self.kokoro = None
 
@@ -414,24 +570,44 @@ class CpuBackend:
 
     def synthesize(self, text: str, instruct: str, seed: int) -> Tuple[np.ndarray, int]:
         if self.kokoro is not None:
-            wav, sr = self.kokoro.create(text, voice=self.voice or "am_adam", speed=1.0, lang="en-us")
+            wav, sr = self.kokoro.create(
+                text,
+                voice=self.kokoro_voice,
+                speed=1.0,
+                lang=self.kokoro_lang,
+            )
             return to_mono_float32(wav), int(sr)
 
         import edge_tts  # type: ignore
         import tempfile
 
-        edge_voice = self.voice if "-" in self.voice else "en-US-AndrewNeural"
-        with tempfile.TemporaryDirectory() as td:
-            mp3_path = os.path.join(td, "tts.mp3")
-            wav_path = os.path.join(td, "tts.wav")
+        attempts = [self.edge_voice]
+        if self.edge_fallback and self.edge_fallback != self.edge_voice:
+            attempts.append(self.edge_fallback)
 
-            async def _run() -> None:
-                comm = edge_tts.Communicate(text, voice=edge_voice)
-                await comm.save(mp3_path)
+        last_err: Optional[Exception] = None
+        for edge_voice in attempts:
+            try:
+                with tempfile.TemporaryDirectory() as td:
+                    mp3_path = os.path.join(td, "tts.mp3")
+                    wav_path = os.path.join(td, "tts.wav")
 
-            asyncio.run(_run())
-            decode_to_wav_ffmpeg(mp3_path, wav_path, sr=24000)
-            return read_audio_file(wav_path)
+                    async def _run() -> None:
+                        comm = edge_tts.Communicate(text, voice=edge_voice)
+                        await comm.save(mp3_path)
+
+                    asyncio.run(_run())
+                    if not os.path.exists(mp3_path) or os.path.getsize(mp3_path) < 512:
+                        raise RuntimeError(f"edge-tts ({edge_voice}) produced empty audio")
+                    decode_to_wav_ffmpeg(mp3_path, wav_path, sr=24000)
+                    return read_audio_file(wav_path)
+            except Exception as err:
+                last_err = err
+
+        raise RuntimeError(
+            f"Neural edge-tts synthesis failed ({last_err}). "
+            "Robotic OS TTS fallback (SAPI/espeak/pyttsx3/say) is banned by studio quality rules."
+        )
 
     def transcribe(self, wav: np.ndarray, sr: int, word_timestamps: bool = False) -> Tuple[str, List[Tuple[str, float, float]]]:
         if self.asr is None:
@@ -449,15 +625,32 @@ class CpuBackend:
 
 
 class CloudApiBackend:
-    """Tier 4: Opt-in Cloud TTS (ElevenLabs or OpenAI) + optional faster-whisper alignment."""
+    """Tier 5: Opt-in Cloud Neural TTS (OpenAI gpt-4o-mini-tts or ElevenLabs) + optional faster-whisper alignment."""
 
-    def __init__(self, voice: str, asr_model: str):
-        self.elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    def __init__(self, voice: str, asr_model: str, provider_pref: str = "auto"):
         self.openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
-        if not self.elevenlabs_key and not self.openai_key:
-            raise RuntimeError("cloud-api tier requires ELEVENLABS_API_KEY or OPENAI_API_KEY in environment.")
-        self.provider = "elevenlabs" if self.elevenlabs_key else "openai"
-        self.voice = voice or ("pNInz6obpgDQGcFmaJgB" if self.provider == "elevenlabs" else "ash")
+        self.elevenlabs_key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+        if not self.openai_key and not self.elevenlabs_key:
+            raise RuntimeError(
+                "cloud-api tier requires OPENAI_API_KEY (gpt-4o-mini-tts) or ELEVENLABS_API_KEY in environment."
+            )
+
+        pref = str(provider_pref or "auto").strip().lower()
+        if pref == "elevenlabs" and self.elevenlabs_key:
+            self.provider = "elevenlabs"
+        elif pref == "openai" and self.openai_key:
+            self.provider = "openai"
+        else:
+            # Default priority: OpenAI gpt-4o-mini-tts -> ElevenLabs
+            self.provider = "openai" if self.openai_key else "elevenlabs"
+
+        _cid, preset, custom_override = resolve_voice_preset(voice)
+        if custom_override:
+            self.voice = custom_override
+        else:
+            self.voice = preset["openai"] if self.provider == "openai" else preset["elevenlabs"]
+
+        self.engine_name = f"cloud-{self.provider}"
         self.asr = None
         try:
             from faster_whisper import WhisperModel  # type: ignore
@@ -549,34 +742,96 @@ def load_script_lines(script_path: Optional[str], is_test: bool, only_filter: st
     return lines
 
 
-def build_backend(tier: str, args: argparse.Namespace) -> Tuple[Any, str]:
-    if tier == "cuda-qwen3-tts":
-        model_id = args.model or "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
-        asr_id = args.asr_model or "openai/whisper-large-v3-turbo"
-        return CudaQwenBackend(model_id, args.speaker, asr_id), f"{model_id} (speaker={args.speaker})"
-    if tier == "mlx-kokoro":
-        model_id = args.model or "mlx-community/Kokoro-82M-bf16"
-        asr_id = args.asr_model or "mlx-community/whisper-large-v3-turbo"
-        return MlxBackend(model_id, args.voice or "am_adam", asr_id), f"{model_id} (voice={args.voice or 'am_adam'})"
-    if tier == "cloud-api":
+def build_backend(tier: str, args: argparse.Namespace) -> Tuple[Any, str, str]:
+    canonical_voice, preset, custom_override = resolve_voice_preset(args.voice)
+    speaker = args.speaker or preset["qwen"]
+    mlx_voice = custom_override or preset["mlx"]
+
+    def _make_single(target_tier: str) -> Tuple[Any, str, str]:
+        if target_tier == "cuda-qwen3-tts":
+            model_id = args.model or "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+            asr_id = args.asr_model or "openai/whisper-large-v3-turbo"
+            return CudaQwenBackend(model_id, speaker, asr_id), f"{model_id} (speaker={speaker})", "cuda-qwen3-tts"
+        if target_tier in ("mlx-kokoro", "mlx-audio"):
+            model_id = args.model or "mlx-community/Kokoro-82M-bf16"
+            asr_id = args.asr_model or "mlx-community/whisper-large-v3-turbo"
+            return MlxBackend(model_id, mlx_voice, asr_id), f"{model_id} (voice={mlx_voice})", "mlx-kokoro"
+        if target_tier == "cloud-api":
+            asr_id = args.asr_model or "base.en"
+            backend = CloudApiBackend(args.voice or canonical_voice, asr_id, getattr(args, "cloud_provider", "auto"))
+            return backend, f"cloud-api ({backend.provider}, voice={backend.voice})", "cloud-api"
+        if target_tier == "edge-tts":
+            asr_id = args.asr_model or "base.en"
+            backend = CpuBackend(args.voice or canonical_voice, None, None, asr_id, force_edge=True)
+            return backend, f"edge-tts ({backend.voice})", "edge-tts"
         asr_id = args.asr_model or "base.en"
-        backend = CloudApiBackend(args.voice, asr_id)
-        return backend, f"cloud-api ({backend.provider}, voice={backend.voice})"
-    asr_id = args.asr_model or "base.en"
-    backend = CpuBackend(args.voice or "am_adam", args.kokoro_model, args.kokoro_voices, asr_id)
-    return backend, f"cpu ({backend.engine_name}, voice={backend.voice})"
+        backend = CpuBackend(args.voice or canonical_voice, args.kokoro_model, args.kokoro_voices, asr_id)
+        return backend, f"cpu ({backend.engine_name}, voice={backend.voice})", target_tier
+
+    # Strict explicit tier request: do not silently downgrade
+    if args.tier != "auto":
+        return _make_single(tier)
+
+    # Auto cascade in strict neural priority order (NEVER robotic OS TTS):
+    # Qwen3-TTS (NVIDIA GPU) -> mlx-audio (Apple Silicon) -> kokoro-onnx -> edge-tts MultilingualNeural -> opt-in cloud-api
+    cascade: List[str] = []
+    if tier == "cuda-qwen3-tts":
+        cascade = ["cuda-qwen3-tts", "cpu-kokoro", "edge-tts"]
+    elif tier in ("mlx-kokoro", "mlx-audio"):
+        cascade = ["mlx-kokoro", "cpu-kokoro", "edge-tts"]
+    elif tier == "cloud-api":
+        cascade = ["cloud-api", "cpu-kokoro", "edge-tts"]
+    else:
+        cascade = ["cpu-kokoro", "edge-tts"]
+
+    if os.environ.get("OPENAI_API_KEY", "").strip() or os.environ.get("ELEVENLABS_API_KEY", "").strip():
+        if "cloud-api" not in cascade:
+            cascade.append("cloud-api")
+
+    last_err: Optional[Exception] = None
+    for candidate in cascade:
+        try:
+            return _make_single(candidate)
+        except Exception as err:
+            last_err = err
+            print(f"[voice-auto] tier {candidate} unavailable ({err}); trying next neural tier...", file=sys.stderr, flush=True)
+
+    raise SystemExit(
+        f"Error: No neural TTS tier succeeded ({last_err}). "
+        "Robotic OS TTS (Windows SAPI, espeak, pyttsx3, macOS say) is explicitly banned."
+    )
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Hardware-adaptive narration generator")
+    ap = argparse.ArgumentParser(
+        description=(
+            "Hardware-adaptive neural narration generator "
+            "(Qwen3-TTS -> mlx-audio -> kokoro-onnx -> edge-tts MultilingualNeural -> opt-in OpenAI/ElevenLabs; "
+            "robotic OS TTS such as Windows SAPI, espeak, pyttsx3, and macOS say is strictly banned)."
+        )
+    )
     ap.add_argument("--script", help="Path to JSON script file ([{id, text, instruct}] or {lines: [...]})")
     ap.add_argument("--test", action="store_true", help="Generate a single sound-check line")
     ap.add_argument("--out-dir", default="voice", help="Output directory (creates takes/, lines/, lines.json, words.json)")
-    ap.add_argument("--tier", default="auto", choices=["auto", "cuda-qwen3-tts", "mlx-kokoro", "cpu-kokoro", "cloud-api"])
+    ap.add_argument(
+        "--tier",
+        default="auto",
+        help="Neural tier: auto, cuda-qwen3-tts, mlx-kokoro, mlx-audio, cpu-kokoro, edge-tts, cloud-api",
+    )
+    ap.add_argument(
+        "--cloud-provider",
+        default="auto",
+        choices=["auto", "openai", "elevenlabs"],
+        help="Preferred opt-in cloud TTS provider when using cloud-api (default: auto -> OpenAI gpt-4o-mini-tts / ElevenLabs)",
+    )
     ap.add_argument("--probe-json", default=None, help="Optional path to precomputed probe.mjs --json output")
     ap.add_argument("--takes", type=int, default=4, help="Candidate takes per line for WER selection (default: 4)")
-    ap.add_argument("--speaker", default="Ryan", help="Qwen3-TTS stock speaker name (default: Ryan)")
-    ap.add_argument("--voice", default="", help="Voice ID for MLX/Kokoro/Edge/Cloud backends")
+    ap.add_argument("--speaker", default="", help="Qwen3-TTS stock speaker override (default mapped from --voice preset)")
+    ap.add_argument(
+        "--voice",
+        default="andrew",
+        help="Voice preset (andrew, brian, emma, ava, ryan; aliases guy, steffan) or explicit neural voice ID",
+    )
     ap.add_argument("--model", default="", help="Override TTS model ID")
     ap.add_argument("--asr-model", default="", help="Override Whisper ASR model ID")
     ap.add_argument("--kokoro-model", default=None, help="Path to kokoro-v1.0.onnx for CPU offline Kokoro")
@@ -586,13 +841,21 @@ def main() -> None:
     ap.add_argument("--skip-words", action="store_true", help="Skip word-level timestamp alignment")
     args = ap.parse_args()
 
-    tier, _probe = detect_tier(args.probe_json, args.tier)
+    # Enforce strict anti-robotic-TTS quality rule before doing any work
+    assert_no_banned_tts(args.tier, args.model, args.voice)
+    valid_tiers = {"auto", "cuda-qwen3-tts", "mlx-kokoro", "mlx-audio", "cpu-kokoro", "edge-tts", "cloud-api"}
+    if args.tier not in valid_tiers:
+        raise SystemExit(f"Error: unsupported --tier '{args.tier}'. Valid neural tiers: {', '.join(sorted(valid_tiers))}")
+
+    detected_tier, _probe = detect_tier(args.probe_json, args.tier)
     lines = load_script_lines(args.script, args.test, args.only)
     if not lines:
         raise SystemExit("Error: no narration lines found.")
 
-    takes_count = 1 if tier in ("cloud-api",) else max(1, args.takes)
-    backend, model_label = build_backend(tier, args)
+    backend, model_label, active_tier = build_backend(detected_tier, args)
+    is_deterministic = active_tier in ("cloud-api", "edge-tts") or getattr(backend, "engine_name", "") == "edge-tts"
+    takes_count = 1 if is_deterministic else max(1, args.takes)
+    tier = active_tier
 
     out_root = Path(args.out_dir).resolve()
     takes_dir = out_root / "takes"

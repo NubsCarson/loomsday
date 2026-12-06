@@ -1,6 +1,7 @@
 // Standalone Agent Skill bundler & allowlist resolver for each app
 // Combines an app's recipe (<appId>.md) with the universal hardware-adaptive execution contract (SKILL.md).
 
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getTool } from './tools.js';
@@ -31,6 +32,9 @@ export function getAllowedSkillFiles(appId) {
   ];
   if (cleanId === 'vibedrop') {
     files.push('launchcut.md');
+  }
+  if (cleanId === 'dayrecap') {
+    files.push('dayrecap-scan.mjs');
   }
   return files;
 }
@@ -130,6 +134,11 @@ export async function buildStandaloneSkill({ appId, skillEngineDir }) {
   if (tool.id === 'vibedrop') {
     bundledLines.push('- `/skills/launchcut.md` -- Optional chained LaunchCut 35s product promo recipe.');
   }
+  if (tool.id === 'dayrecap') {
+    bundledLines.push(
+      '- `/skills/dayrecap-scan.mjs` -- Zero-dependency local daily activity scanner (`node skills/dayrecap-scan.mjs --json`) inspecting today\'s git commits, optional GitHub public events, and strictly redacted local AI agent session counts and titles.',
+    );
+  }
 
   const frontmatter = [
     '---',
@@ -137,7 +146,7 @@ export async function buildStandaloneSkill({ appId, skillEngineDir }) {
     `app: ${tool.name}`,
     `description: ${description}`,
     'version: 1.0.0',
-    'compatibility: Antigravity, Claude Code, Codex, Cursor, Windsurf, OpenClaw',
+    'compatibility: Antigravity, Claude Code, Codex, Grok Bot, Grok Build, Hermes Agent, OpenClaw, T3 Code, GitHub Copilot',
     `default_aspect: ${defaultAspect}`,
     `target_duration: ${targetDuration}`,
     '---',
@@ -162,4 +171,34 @@ export async function buildStandaloneSkill({ appId, skillEngineDir }) {
     contract,
     '',
   ].join('\n');
+}
+
+/**
+ * Build Agent Skills v0.2.0 well-known discovery manifest (compatible with both
+ * /.well-known/agent-skills/index.json and legacy /.well-known/skills/index.json for Hermes).
+ * @param {{ name: string, description: string, skillMarkdown: string, files?: string[] }} params
+ */
+export function buildWellKnownSkillsIndex({ name, description, skillMarkdown, files = [] }) {
+  const cleanName = String(name || 'skill')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  const digest = `sha256:${crypto.createHash('sha256').update(String(skillMarkdown || ''), 'utf8').digest('hex')}`;
+  const cleanFiles = ['SKILL.md', ...files.filter((f) => f && f !== 'SKILL.md')];
+
+  return {
+    $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+    skills: [
+      {
+        name: cleanName,
+        type: 'skill-md',
+        description: String(description || '').slice(0, 1024),
+        url: '/SKILL.md',
+        digest,
+        files: cleanFiles,
+      },
+    ],
+  };
 }

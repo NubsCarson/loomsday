@@ -14,6 +14,7 @@ const ALLOWED_SKILL_FILES = new Set([
   'sfx.mjs',
   'media-fetch.mjs',
   'stage-template.tsx',
+  'dayrecap-scan.mjs',
   ...TOOL_IDS.map((id) => `${id}.md`),
 ]);
 
@@ -67,7 +68,7 @@ function resolveAppUrls(env = {}) {
 function buildOgBlock({ origin }) {
   const title = "Loomsday — It's like Doomsday for Loom.";
   const description =
-    'Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.';
+    'Drop a link or idea. Skip the 4-minute screen recording — launch 11 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.';
   const lines = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeAttr(description)}">`,
@@ -160,6 +161,24 @@ export default {
 
     if (pathname.startsWith('/api/')) {
       return jsonResponse({ error: 'API route not found' }, 404);
+    }
+
+    if (
+      (pathname === '/.well-known/agent-skills/index.json' || pathname === '/.well-known/skills/index.json') &&
+      (method === 'GET' || method === 'HEAD')
+    ) {
+      const assetRes = await env.ASSETS.fetch(
+        new Request(`${origin}/.well-known/agent-skills/index.json`, { method }),
+      );
+      if (!assetRes.ok) {
+        return new Response('Well-known skills index not found', { status: 404, headers: SECURITY_HEADERS });
+      }
+      const headers = new Headers(assetRes.headers);
+      headers.set('Content-Type', 'application/json; charset=utf-8');
+      headers.set('Cache-Control', 'public, max-age=300');
+      headers.set('Access-Control-Allow-Origin', '*');
+      Object.entries(SECURITY_HEADERS).forEach(([k, v]) => headers.set(k, v));
+      return new Response(assetRes.body, { status: 200, headers });
     }
 
     if (pathname === '/SKILL.md' && (method === 'GET' || method === 'HEAD')) {

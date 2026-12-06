@@ -1,4 +1,4 @@
-// Shared 10-app catalog (browser + Node ESM + Cloudflare Workers)
+// Shared 11-app catalog (browser + Node ESM + Cloudflare Workers)
 
 export const APP_PORTS = Object.freeze({
   vibedrop: 4181,
@@ -11,6 +11,21 @@ export const APP_PORTS = Object.freeze({
   releasecast: 4188,
   repotour: 4189,
   tldrreel: 4191,
+  dayrecap: 4192,
+});
+
+export const APP_URLS = Object.freeze({
+  vibedrop: 'https://vibedrop.nubs.site',
+  shiplog: 'https://shiplog.nubs.site',
+  launchcut: 'https://launchcut.nubs.site',
+  prwalk: 'https://prwalk.nubs.site',
+  chalkboard: 'https://chalkboard.nubs.site',
+  roastpage: 'https://roastpage.nubs.site',
+  gitwrapped: 'https://gitwrapped.nubs.site',
+  releasecast: 'https://releasecast.nubs.site',
+  repotour: 'https://repotour.nubs.site',
+  tldrreel: 'https://tldrreel.nubs.site',
+  dayrecap: 'https://dayrecap.nubs.site',
 });
 
 export const HUB_META = Object.freeze({
@@ -23,7 +38,9 @@ export const HUB_META = Object.freeze({
 });
 
 /**
- * Build pre-filled AI assistant deeplinks for any generated prompt or spec.
+ * Build pre-filled web AI assistant deeplinks for any generated prompt or spec.
+ * Uses verified safe unsent flags (disable_auto_send=1, #no_universal_links, stay_in_browser=true).
+ * For full Tier 1 execution & skill-install launchers, use buildAgentLauncher in agent-deeplinks.js.
  * @param {string} prompt
  * @returns {Array<{ id: string, label: string, url: string }>}
  */
@@ -31,10 +48,14 @@ export function buildAiDeeplinks(prompt) {
   const safePrompt = String(prompt || '').trim().slice(0, 3200);
   const q = encodeURIComponent(safePrompt);
   return [
-    { id: 'claude', label: 'Claude', url: `https://claude.ai/new?q=${q}` },
-    { id: 'chatgpt', label: 'ChatGPT', url: `https://chatgpt.com/?q=${q}` },
-    { id: 'perplexity', label: 'Perplexity', url: `https://www.perplexity.ai/search?q=${q}` },
-    { id: 'grok', label: 'Grok', url: `https://grok.com/?q=${q}` },
+    { id: 'claude-code', label: 'Claude Code (Cloud)', url: `https://claude.ai/code/new?q=${q}#no_universal_links` },
+    { id: 'antigravity', label: 'Antigravity (Desktop)', url: `antigravity://open?prompt=${q}` },
+    { id: 'codex', label: 'Codex (Desktop)', url: `codex://new?prompt=${q}` },
+    { id: 'grok-bot', label: 'Grok Bot', url: `https://cursor.com/grok-bot/link/v1/prompt?text=${encodeURIComponent(safePrompt.replace(/[\r\n\t]+/g, ' ').slice(0, 980))}` },
+    { id: 'grok-build', label: 'Grok Build (Cursor)', url: `https://cursor.com/link/prompt?text=${q}` },
+    { id: 'chatgpt', label: 'ChatGPT Web (Draft)', url: `https://chatgpt.com/?q=${q}&disable_auto_send=1&no_universal_links=1` },
+    { id: 'claude', label: 'Claude Web (Draft)', url: `https://claude.ai/new?q=${q}#no_universal_links` },
+    { id: 'grok', label: 'Grok Web (Draft)', url: `https://grok.com/?q=${q}&stay_in_browser=true` },
   ];
 }
 
@@ -42,6 +63,7 @@ function defineTool(spec) {
   return Object.freeze({
     ...spec,
     port: APP_PORTS[spec.id] || 4180,
+    origin: APP_URLS[spec.id] || `http://127.0.0.1:${APP_PORTS[spec.id] || 4180}`,
     buildAiDeeplinks: (prompt) => buildAiDeeplinks(prompt),
   });
 }
@@ -568,6 +590,75 @@ export const TOOLS = Object.freeze({
         'Distills websites, docs, research papers, and threads into tight spoken beats with real site visuals.',
     },
   }),
+
+  dayrecap: defineTool({
+    id: 'dayrecap',
+    name: 'DayRecap',
+    shortName: 'DayRecap',
+    skin: 'dayrecap',
+    category: 'Daily Recap',
+    chromeLabel: 'Editorial Timeline',
+    tagline:
+      "What I did today — turn today's commits, GitHub pushes, and AI agent sessions into a 45s daily recap reel.",
+    placeholder: 'NubsCarson',
+    inputLabel: 'GitHub handle or daily notes',
+    ctaLabel: 'Cut DayRecap Reel',
+    defaultAspect: '16:9',
+    options: [
+      {
+        id: 'window',
+        label: 'Window',
+        defaultValue: '24h',
+        choices: [
+          { value: '24h', label: 'Today (24h)' },
+          { value: '48h', label: 'Last 48h' },
+          { value: '7d', label: 'This Week' },
+        ],
+      },
+      {
+        id: 'aspect',
+        label: 'Frame',
+        defaultValue: '16:9',
+        choices: [
+          { value: '16:9', label: '16:9 Landscape' },
+          { value: '9:16', label: '9:16 Vertical' },
+        ],
+      },
+      {
+        id: 'tone',
+        label: 'Tone',
+        defaultValue: 'standup',
+        choices: [
+          { value: 'standup', label: 'Standup Brief' },
+          { value: 'public', label: 'Build-in-Public' },
+          { value: 'founder', label: 'Founder Log' },
+        ],
+      },
+    ],
+    examples: [
+      { label: 'NubsCarson', value: 'NubsCarson' },
+      { label: 'torvalds', value: 'torvalds' },
+      {
+        label: 'Daily Work Notes',
+        value:
+          'Shipped Workers AI Aura-2 voice endpoint, fixed 4 screenshot cache bugs, ran 3 Antigravity agent sessions, and deployed 2 repos before 6pm.',
+      },
+    ],
+    theme: {
+      bg: '#0c0d10',
+      surface: '#14161b',
+      border: '#272a33',
+      accent: '#f59e0b',
+      text: '#f5f6f8',
+      muted: '#949aa8',
+    },
+    stealthMeta: {
+      siteName: 'DayRecap Studio',
+      title: 'DayRecap — 45s Daily Developer Recap Reel',
+      description:
+        "Turn today's commits, GitHub pushes, and local AI agent sessions into a sharp 45-second daily recap reel.",
+    },
+  }),
 });
 
 export const TOOL_IDS = Object.freeze(Object.keys(TOOLS));
@@ -640,6 +731,13 @@ export function detectToolForInput(rawInput) {
   const s = String(rawInput || '').trim();
   if (!s) return 'vibedrop';
 
+  // Explicit DayRecap triggers ("today", "dayrecap", "daily", daily work recaps)
+  if (
+    /^(today|dayrecap|daily|recap|standup)\b/i.test(s) ||
+    /\b(what i did today|daily recap|today'?s commits|day recap|agent sessions?)\b/i.test(s)
+  ) {
+    return 'dayrecap';
+  }
   // GitHub PR URL
   if (/^https?:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+/i.test(s)) {
     return 'prwalk';
@@ -670,9 +768,22 @@ export function detectToolForInput(rawInput) {
     }
     return 'launchcut';
   }
-  // Single GitHub handle (e.g., NubsCarson or @NubsCarson)
-  if (/^@?[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s)) {
+  // Explicit @username mention -> DayRecap daily push recap
+  if (/^@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s)) {
+    return 'dayrecap';
+  }
+  // Bare GitHub handle (e.g., NubsCarson) -> GitWrapped receipt
+  if (/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(s)) {
     return 'gitwrapped';
+  }
+  // Standalone daily notes (multiline, bullets, or past-tense shipped notes)
+  if (
+    s.includes('\n') ||
+    /^\s*[-*]\s+/m.test(s) ||
+    /^(shipped|pushed|merged|fixed|finished|wrapped|deployed|completed)\b/i.test(s) ||
+    /\b(commits?|pushes|merged prs?|pull requests?)\b/i.test(s)
+  ) {
+    return 'dayrecap';
   }
   // Concept / explainer question
   if (/^(how|why|what|explain|compare|walk through)\b|\bvs\.?\b/i.test(s)) {

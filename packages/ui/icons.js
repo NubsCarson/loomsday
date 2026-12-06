@@ -1,4 +1,4 @@
-// Pure monochrome Lucide-style stroke SVG icons + 10 distinct standalone app marks.
+// Pure monochrome Lucide-style stroke SVG icons + 11 distinct standalone app marks.
 // Zero emojis, zero external icon fonts.
 
 export const APP_MARK_INNER = {
@@ -56,6 +56,13 @@ export const APP_MARK_INNER = {
     <rect x="20" y="12" width="24" height="40" rx="5" stroke="currentColor" stroke-width="2.6"/>
     <path d="M29 25L38 31L29 37V25Z" fill="currentColor"/>
     <path d="M28 46H36" stroke="currentColor" stroke-opacity="0.6" stroke-width="2.4" stroke-linecap="round"/>`,
+  dayrecap: `
+    <rect x="3" y="3" width="58" height="58" rx="14" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.5"/>
+    <path d="M21 18V46" stroke="currentColor" stroke-opacity="0.4" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="21" cy="20" r="3.5" fill="currentColor"/>
+    <circle cx="21" cy="32" r="4" fill="#f59e0b"/>
+    <circle cx="21" cy="44" r="3.5" fill="currentColor" fill-opacity="0.72"/>
+    <path d="M30 20H46M30 32H49M30 44H42" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>`,
 };
 
 export function appMark(slug, cls = '') {
@@ -142,6 +149,7 @@ export const TOOL_ICON_MAP = {
   releasecast: 'tag',
   repotour: 'listTree',
   tldrreel: 'smartphone',
+  dayrecap: 'clock',
 };
 
 export function icon(name, cls = '') {

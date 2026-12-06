@@ -1,7 +1,95 @@
-// Procedural Web Audio SFX synthesizer + ducked ambient bed engine.
+// Procedural Web Audio SFX synthesizer + broadcast vocal bus + ducked ambient bed engine.
 // Zero external dependencies or copyright samples; pure Web Audio DSP.
 
 const DEFAULT_SAMPLE_RATE = 48000;
+
+export const TTS_ENGINES = Object.freeze({
+  qwen3: Object.freeze({
+    id: 'qwen3',
+    label: 'Voice: Studio GPU',
+    neural: true,
+  }),
+  'cloudflare-aura-2': Object.freeze({
+    id: 'cloudflare-aura-2',
+    label: 'Voice: Studio AI',
+    neural: true,
+  }),
+  kokoro: Object.freeze({
+    id: 'kokoro',
+    label: 'Voice: Studio Neural',
+    neural: true,
+  }),
+  'edge-tts': Object.freeze({
+    id: 'edge-tts',
+    label: 'Voice: Studio Neural',
+    neural: true,
+  }),
+  sapi: Object.freeze({
+    id: 'sapi',
+    label: 'Voice: Local',
+    neural: false,
+  }),
+  'browser-speech': Object.freeze({
+    id: 'browser-speech',
+    label: 'Voice: Browser',
+    neural: false,
+  }),
+});
+
+/**
+ * Normalize an X-TTS-Engine header or status engine string into a canonical engine ID.
+ * Recognizes qwen3, cloudflare-aura-2, kokoro, edge-tts, sapi, and browser-speech.
+ * @param {string | null | undefined} raw
+ * @returns {'qwen3' | 'cloudflare-aura-2' | 'kokoro' | 'edge-tts' | 'sapi' | 'browser-speech'}
+ */
+export function normalizeTtsEngine(raw) {
+  const key = String(raw || '').trim().toLowerCase();
+  if (!key) return 'edge-tts';
+  if (TTS_ENGINES[key]) return key;
+  if (key.includes('aura') || key.includes('cloudflare')) return 'cloudflare-aura-2';
+  if (key.includes('kokoro')) return 'kokoro';
+  if (key.includes('qwen')) return 'qwen3';
+  if (key.includes('edge')) return 'edge-tts';
+  if (key.includes('sapi')) return 'sapi';
+  if (key.includes('browser') || key.includes('speech')) return 'browser-speech';
+  return 'edge-tts';
+}
+
+/**
+ * Return the studio UI badge label for a canonical TTS engine ID.
+ * @param {string | null | undefined} engine
+ */
+export function getTtsEngineLabel(engine) {
+  const canonical = normalizeTtsEngine(engine);
+  return TTS_ENGINES[canonical]?.label || 'Voice: Studio Neural';
+}
+
+/**
+ * Parse X-TTS-Engine, X-TTS-Cache, and X-TTS-Voice headers from a fetch Response Headers object
+ * or plain header dictionary.
+ * @param {Headers | Record<string, string> | null | undefined} headers
+ */
+export function parseTtsResponseHeaders(headers) {
+  const read = (name) => {
+    if (!headers) return '';
+    if (typeof headers.get === 'function') {
+      return headers.get(name) || headers.get(name.toLowerCase()) || '';
+    }
+    const target = name.toLowerCase();
+    for (const [k, v] of Object.entries(headers)) {
+      if (k.toLowerCase() === target) return String(v || '');
+    }
+    return '';
+  };
+  const rawEngine = read('x-tts-engine');
+  const rawCache = read('x-tts-cache').trim().toUpperCase();
+  const rawVoice = read('x-tts-voice').trim().toLowerCase();
+  return {
+    engine: rawEngine ? normalizeTtsEngine(rawEngine) : 'edge-tts',
+    cache: rawCache === 'HIT' ? 'HIT' : rawCache === 'MISS' ? 'MISS' : '',
+    voice: rawVoice || '',
+  };
+}
 
 function createPrng(initialSeed = 1337) {
   let seed = initialSeed >>> 0;
@@ -364,23 +452,75 @@ const SFX_DUCK_SECONDS = {
   tapestop: 0.65,
 };
 
-const VOICE_DUCK_GAIN = 0.316; // -10 dB bed ducking while voice is speaking
+const BED_VOICE_DUCK_GAIN = Math.pow(10, -12 / 20); // -12 dB ambient bed ducking while voice plays
+const SFX_VOICE_DUCK_GAIN = Math.pow(10, -14 / 20); // -14 dB procedural SFX ducking while voice plays
 
-const PREFERRED_BROWSER_VOICES = [
-  /microsoft\s+andrew\s+online/i,
-  /microsoft\s+andrew/i,
-  /microsoft\s+brian\s+online/i,
-  /microsoft\s+brian/i,
-  /microsoft\s+steffan/i,
-  /microsoft\s+emma/i,
-  /microsoft\s+guy/i,
-  /google\s+us\s+english/i,
-  /samantha/i,
-  /daniel/i,
-  /alex/i,
-];
+const BROWSER_VOICE_ALIASES = Object.freeze({
+  guy: 'andrew',
+  steffan: 'brian',
+});
 
-function pickBrowserVoice() {
+const BROWSER_VOICE_PERSONA_PATTERNS = Object.freeze({
+  andrew: [/andrew/i, /guy/i, /christopher/i, /google\s+us\s+english/i, /alex/i],
+  brian: [/brian/i, /steffan/i, /eric/i, /davis/i, /google\s+us\s+english/i],
+  emma: [/emma/i, /aria/i, /michelle/i, /samantha/i, /google\s+us\s+english/i],
+  ava: [/ava/i, /jenny/i, /samantha/i, /google\s+us\s+english/i, /karen/i],
+  ryan: [/ryan/i, /libby/i, /george/i, /daniel/i, /google\s+uk\s+english/i],
+});
+
+const ROBOTIC_LEGACY_VOICE_RE =
+  /\b(david|zira|mark|hazel|susan|heera|ravi|espeak|festival|mbrola|kal|fred|albert|junior|zarvox|trinoids|whisper|bells|boing|bubbles|cellos|compact)\b/i;
+
+const HIGH_QUALITY_VOICE_RE = /\b(natural|neural|online|premium|enhanced|siri|wavenet|studio)\b/i;
+
+function scoreBrowserVoice(voice, voiceId) {
+  const name = String(voice?.name || '');
+  const lang = String(voice?.lang || '');
+  if (!name || !/^en\b/i.test(lang)) return -1000;
+
+  const canonicalId = BROWSER_VOICE_ALIASES[voiceId] || voiceId || 'andrew';
+  const wantsGb = canonicalId === 'ryan';
+  let score = 0;
+
+  // Strongly prefer cloud/neural Natural/Online/Google/Apple Enhanced voices over OS defaults
+  if (/online\s*\(natural\)/i.test(name)) score += 130;
+  else if (/\bnatural\b|\bneural\b/i.test(name)) score += 110;
+
+  if (/microsoft\b.*\bonline\b/i.test(name)) score += 75;
+  if (/google\s+(us|uk)\s+english/i.test(name)) score += 72;
+  else if (/^google\b/i.test(name)) score += 55;
+
+  if (/\b(premium|enhanced|siri)\b/i.test(name)) score += 62;
+  if (/\b(andrew|brian|emma|ava|ryan|aria|jenny|samantha|daniel|karen|moira|alex)\b/i.test(name)) {
+    score += 34;
+  }
+
+  // Persona preference bonus
+  const personaPatterns = BROWSER_VOICE_PERSONA_PATTERNS[canonicalId] || BROWSER_VOICE_PERSONA_PATTERNS.andrew;
+  for (let i = 0; i < personaPatterns.length; i += 1) {
+    if (personaPatterns[i].test(name)) {
+      score += 48 - i * 7;
+      break;
+    }
+  }
+
+  // Regional accent fit
+  if (wantsGb && /^en[-_]GB/i.test(lang)) score += 32;
+  else if (!wantsGb && /^en[-_]US/i.test(lang)) score += 24;
+  else if (/^en[-_](US|GB|AU|CA)/i.test(lang)) score += 10;
+
+  // Penalize robotic legacy desktop system voices unless explicitly backed by Online/Natural/Neural
+  if (ROBOTIC_LEGACY_VOICE_RE.test(name) && !HIGH_QUALITY_VOICE_RE.test(name)) {
+    score -= 95;
+  }
+  if (voice?.localService === false) {
+    score += 18;
+  }
+
+  return score;
+}
+
+export function pickBrowserVoice(voiceId = 'andrew') {
   if (typeof window === 'undefined' || !window.speechSynthesis) return null;
   let voices = [];
   try {
@@ -389,12 +529,21 @@ function pickBrowserVoice() {
     return null;
   }
   if (!voices.length) return null;
-  for (const pattern of PREFERRED_BROWSER_VOICES) {
-    const match = voices.find((v) => pattern.test(v.name || ''));
-    if (match) return match;
+
+  const cleanVoice = String(voiceId || 'andrew').trim().toLowerCase();
+  let best = null;
+  let bestScore = -Infinity;
+  for (const voice of voices) {
+    const s = scoreBrowserVoice(voice, cleanVoice);
+    if (s > bestScore) {
+      bestScore = s;
+      best = voice;
+    }
   }
+  if (best && bestScore > -500) return best;
+
   return (
-    voices.find((v) => /^en[-_]US/i.test(v.lang || '') && /natural|online|neural/i.test(v.name || '')) ||
+    voices.find((v) => /^en[-_]US/i.test(v.lang || '') && HIGH_QUALITY_VOICE_RE.test(v.name || '')) ||
     voices.find((v) => /^en[-_]US/i.test(v.lang || '')) ||
     voices.find((v) => /^en/i.test(v.lang || '')) ||
     voices[0] ||
@@ -407,7 +556,15 @@ export function createAudioEngine() {
   let masterGain = null;
   let compressor = null;
   let sfxBus = null;
+  let sfxDuckGain = null;
+  let voiceInput = null;
+  let voiceHighpass = null;
+  let voicePresence = null;
+  let voiceAir = null;
+  let voiceCompressor = null;
   let voiceGain = null;
+  let voiceAnalyser = null;
+  let voiceLevelData = null;
   let bedFilter = null;
   let bedDuckGain = null;
   let bedVolumeGain = null;
@@ -416,6 +573,7 @@ export function createAudioEngine() {
   let bedSource = null;
   let activeVoiceSource = null;
   let activeUtterance = null;
+  let activeVoiceEngine = null;
   let voiceToken = 0;
   let voiceSpeaking = false;
   let voiceEnabled = true;
@@ -423,6 +581,15 @@ export function createAudioEngine() {
   let muted = false;
   let destroyed = false;
   const buffers = new Map();
+
+  function warmBrowserVoiceList() {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    try {
+      window.speechSynthesis.getVoices();
+    } catch {
+      // Ignore browser voice warmup errors
+    }
+  }
 
   function getAudioContextCtor() {
     if (typeof window === 'undefined') return null;
@@ -435,6 +602,8 @@ export function createAudioEngine() {
     const Ctor = getAudioContextCtor();
     if (!Ctor) return null;
 
+    warmBrowserVoiceList();
+
     try {
       ctx = new Ctor({ sampleRate: DEFAULT_SAMPLE_RATE });
     } catch {
@@ -445,21 +614,72 @@ export function createAudioEngine() {
       }
     }
 
+    // Master output glue limiter
     compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -10;
-    compressor.knee.value = 14;
-    compressor.ratio.value = 4;
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.18;
+    compressor.threshold.value = -8;
+    compressor.knee.value = 10;
+    compressor.ratio.value = 4.5;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.16;
 
     masterGain = ctx.createGain();
-    masterGain.gain.value = muted ? 0 : 0.9;
+    masterGain.gain.value = muted ? 0 : 0.92;
 
+    // Procedural SFX bus with smooth -14 dB ducking whenever narration plays
     sfxBus = ctx.createGain();
     sfxBus.gain.value = 1.0;
 
+    sfxDuckGain = ctx.createGain();
+    sfxDuckGain.gain.value = voiceSpeaking ? SFX_VOICE_DUCK_GAIN : 1.0;
+
+    // Broadcast narration bus:
+    // 80 Hz rumble HPF -> +2.4 dB @ 2.9 kHz vocal presence -> +1.0 dB @ 8.5 kHz air
+    // -> dedicated vocal DynamicsCompressorNode -> narration gain -> master bus
+    voiceHighpass = ctx.createBiquadFilter();
+    voiceHighpass.type = 'highpass';
+    voiceHighpass.frequency.value = 80;
+    voiceHighpass.Q.value = 0.707;
+
+    voicePresence = ctx.createBiquadFilter();
+    voicePresence.type = 'peaking';
+    voicePresence.frequency.value = 2900;
+    voicePresence.Q.value = 0.9;
+    voicePresence.gain.value = 2.4;
+
+    voiceAir = ctx.createBiquadFilter();
+    voiceAir.type = 'highshelf';
+    voiceAir.frequency.value = 8500;
+    voiceAir.gain.value = 1.0;
+
+    voiceCompressor = ctx.createDynamicsCompressor();
+    voiceCompressor.threshold.value = -18;
+    voiceCompressor.knee.value = 12;
+    voiceCompressor.ratio.value = 3.2;
+    voiceCompressor.attack.value = 0.005;
+    voiceCompressor.release.value = 0.14;
+
     voiceGain = ctx.createGain();
-    voiceGain.gain.value = voiceEnabled ? 1.06 : 0;
+    voiceGain.gain.value = voiceEnabled ? 1.12 : 0;
+
+    voiceInput = voiceHighpass;
+    voiceHighpass.connect(voicePresence);
+    voicePresence.connect(voiceAir);
+    voiceAir.connect(voiceCompressor);
+    voiceCompressor.connect(voiceGain);
+    voiceGain.connect(masterGain);
+
+    if (typeof ctx.createAnalyser === 'function') {
+      try {
+        voiceAnalyser = ctx.createAnalyser();
+        voiceAnalyser.fftSize = 256;
+        voiceAnalyser.smoothingTimeConstant = 0.78;
+        voiceLevelData = new Uint8Array(voiceAnalyser.frequencyBinCount);
+        voiceGain.connect(voiceAnalyser);
+      } catch {
+        voiceAnalyser = null;
+        voiceLevelData = null;
+      }
+    }
 
     bedFilter = ctx.createBiquadFilter();
     bedFilter.type = 'lowpass';
@@ -467,7 +687,7 @@ export function createAudioEngine() {
     bedFilter.Q.value = 0.7;
 
     bedDuckGain = ctx.createGain();
-    bedDuckGain.gain.value = 1.0;
+    bedDuckGain.gain.value = voiceSpeaking ? BED_VOICE_DUCK_GAIN : 1.0;
 
     bedVolumeGain = ctx.createGain();
     bedVolumeGain.gain.value = 0.0001;
@@ -476,8 +696,8 @@ export function createAudioEngine() {
     bedDuckGain.connect(bedVolumeGain);
     bedVolumeGain.connect(masterGain);
 
-    sfxBus.connect(masterGain);
-    voiceGain.connect(masterGain);
+    sfxBus.connect(sfxDuckGain);
+    sfxDuckGain.connect(masterGain);
     masterGain.connect(compressor);
     compressor.connect(ctx.destination);
 
@@ -554,9 +774,9 @@ export function createAudioEngine() {
     try {
       masterGain.gain.cancelScheduledValues(now);
       masterGain.gain.setValueAtTime(masterGain.gain.value, now);
-      masterGain.gain.linearRampToValueAtTime(muted ? 0 : 0.9, now + 0.04);
+      masterGain.gain.linearRampToValueAtTime(muted ? 0 : 0.92, now + 0.04);
     } catch {
-      masterGain.gain.value = muted ? 0 : 0.9;
+      masterGain.gain.value = muted ? 0 : 0.92;
     }
   }
 
@@ -574,9 +794,9 @@ export function createAudioEngine() {
       try {
         voiceGain.gain.cancelScheduledValues(now);
         voiceGain.gain.setValueAtTime(voiceGain.gain.value, now);
-        voiceGain.gain.linearRampToValueAtTime(voiceEnabled ? 1.06 : 0, now + 0.04);
+        voiceGain.gain.linearRampToValueAtTime(voiceEnabled ? 1.12 : 0, now + 0.04);
       } catch {
-        voiceGain.gain.value = voiceEnabled ? 1.06 : 0;
+        voiceGain.gain.value = voiceEnabled ? 1.12 : 0;
       }
     }
   }
@@ -585,35 +805,89 @@ export function createAudioEngine() {
     return voiceEnabled;
   }
 
+  function setVoiceEngine(rawHeader) {
+    activeVoiceEngine = rawHeader ? normalizeTtsEngine(rawHeader) : null;
+    return activeVoiceEngine;
+  }
+
+  function getVoiceEngine() {
+    return activeVoiceEngine;
+  }
+
+  function isVoiceSpeaking() {
+    return voiceSpeaking;
+  }
+
+  function getVoiceLevel() {
+    if (!voiceSpeaking || muted || !voiceEnabled) return 0;
+    if (voiceAnalyser && voiceLevelData && activeVoiceSource) {
+      try {
+        voiceAnalyser.getByteTimeDomainData(voiceLevelData);
+        let sumSq = 0;
+        for (let i = 0; i < voiceLevelData.length; i += 1) {
+          const sample = (voiceLevelData[i] - 128) / 128;
+          sumSq += sample * sample;
+        }
+        const rms = Math.sqrt(sumSq / voiceLevelData.length);
+        return Math.min(1, rms * 3.4);
+      } catch {
+        return 0.45;
+      }
+    }
+    return activeUtterance ? 0.52 : 0;
+  }
+
   function engageVoiceDuck() {
     voiceSpeaking = true;
-    if (!ctx || !bedDuckGain) return;
+    if (!ctx) return;
     const now = ctx.currentTime;
-    try {
-      bedDuckGain.gain.cancelScheduledValues(now);
-      bedDuckGain.gain.setValueAtTime(Math.max(0.1, bedDuckGain.gain.value), now);
-      bedDuckGain.gain.linearRampToValueAtTime(VOICE_DUCK_GAIN, now + 0.06);
-    } catch {
-      bedDuckGain.gain.value = VOICE_DUCK_GAIN;
+    if (bedDuckGain) {
+      try {
+        bedDuckGain.gain.cancelScheduledValues(now);
+        bedDuckGain.gain.setValueAtTime(Math.max(0.1, bedDuckGain.gain.value), now);
+        bedDuckGain.gain.linearRampToValueAtTime(BED_VOICE_DUCK_GAIN, now + 0.06);
+      } catch {
+        bedDuckGain.gain.value = BED_VOICE_DUCK_GAIN;
+      }
+    }
+    if (sfxDuckGain) {
+      try {
+        sfxDuckGain.gain.cancelScheduledValues(now);
+        sfxDuckGain.gain.setValueAtTime(Math.max(0.1, sfxDuckGain.gain.value), now);
+        sfxDuckGain.gain.linearRampToValueAtTime(SFX_VOICE_DUCK_GAIN, now + 0.05);
+      } catch {
+        sfxDuckGain.gain.value = SFX_VOICE_DUCK_GAIN;
+      }
     }
   }
 
   function releaseVoiceDuck() {
     voiceSpeaking = false;
-    if (!ctx || !bedDuckGain) return;
+    if (!ctx) return;
     const now = ctx.currentTime;
-    try {
-      bedDuckGain.gain.cancelScheduledValues(now);
-      bedDuckGain.gain.setValueAtTime(Math.max(0.1, bedDuckGain.gain.value), now);
-      bedDuckGain.gain.linearRampToValueAtTime(1.0, now + 0.36);
-    } catch {
-      bedDuckGain.gain.value = 1.0;
+    if (bedDuckGain) {
+      try {
+        bedDuckGain.gain.cancelScheduledValues(now);
+        bedDuckGain.gain.setValueAtTime(Math.max(0.1, bedDuckGain.gain.value), now);
+        bedDuckGain.gain.linearRampToValueAtTime(1.0, now + 0.36);
+      } catch {
+        bedDuckGain.gain.value = 1.0;
+      }
+    }
+    if (sfxDuckGain) {
+      try {
+        sfxDuckGain.gain.cancelScheduledValues(now);
+        sfxDuckGain.gain.setValueAtTime(Math.max(0.1, sfxDuckGain.gain.value), now);
+        sfxDuckGain.gain.linearRampToValueAtTime(1.0, now + 0.28);
+      } catch {
+        sfxDuckGain.gain.value = 1.0;
+      }
     }
   }
 
   function duckBed(holdSec = 0.45) {
     if (!ctx || !bedDuckGain || !bedActive) return;
-    // Keep bed smoothly ducked at -10 dB whenever a voiceover is active
+    // Keep bed smoothly ducked at -12 dB whenever a voiceover is active
     if (voiceSpeaking) return;
     const now = ctx.currentTime;
     try {
@@ -697,6 +971,9 @@ export function createAudioEngine() {
   function playVoiceBuffer(buffer, opts = {}) {
     const offset = Math.max(0, Number(opts?.offset) || 0);
     const onEnded = typeof opts?.onEnded === 'function' ? opts.onEnded : null;
+    if (opts?.engine) {
+      activeVoiceEngine = normalizeTtsEngine(opts.engine);
+    }
     stopVoice();
     if (destroyed || !voiceEnabled || !buffer) return false;
     const ac = ensureContext();
@@ -713,7 +990,7 @@ export function createAudioEngine() {
 
     const src = ac.createBufferSource();
     src.buffer = buffer;
-    src.connect(voiceGain);
+    src.connect(voiceInput || voiceGain);
 
     const token = voiceToken;
     activeVoiceSource = src;
@@ -746,6 +1023,7 @@ export function createAudioEngine() {
 
   function speakBrowserFallback(text, opts = {}) {
     const onEnded = typeof opts?.onEnded === 'function' ? opts.onEnded : null;
+    const requestedVoice = String(opts?.voice || 'andrew').trim().toLowerCase();
     stopVoice();
     const clean = String(text || '').replace(/\s+/g, ' ').trim();
     if (
@@ -763,12 +1041,13 @@ export function createAudioEngine() {
     const token = voiceToken;
     try {
       const utter = new SpeechSynthesisUtterance(clean);
-      utter.lang = 'en-US';
-      utter.rate = 1.03;
+      const chosen = pickBrowserVoice(requestedVoice);
+      utter.lang = chosen?.lang || (requestedVoice === 'ryan' ? 'en-GB' : 'en-US');
+      utter.rate = 1.02;
       utter.pitch = 1.0;
       utter.volume = 1.0;
-      const chosen = pickBrowserVoice();
       if (chosen) utter.voice = chosen;
+      activeVoiceEngine = 'browser-speech';
 
       const finish = () => {
         if (token !== voiceToken) return;
@@ -939,6 +1218,13 @@ export function createAudioEngine() {
     isMuted,
     setVoiceEnabled,
     isVoiceEnabled,
+    setVoiceEngine,
+    getVoiceEngine,
+    isVoiceSpeaking,
+    getVoiceLevel,
+    normalizeTtsEngine,
+    parseTtsResponseHeaders,
+    getTtsEngineLabel,
     decodeAudio,
     playVoiceBuffer,
     stopVoice,

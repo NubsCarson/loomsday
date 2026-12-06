@@ -1,5 +1,5 @@
 // Standalone Node ESM server for Loomsday Directory (port 4180)
-// Links to all 10 independent standalone apps and serves the Universal Agent Skill.
+// Links to all 11 independent standalone apps and serves the Universal Agent Skill.
 // Zero external npm dependencies; Node 20+ / 26+ ESM.
 
 import http from 'node:http';
@@ -7,6 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOL_IDS, TOOL_LIST, APP_PORTS } from '../../packages/core/tools.js';
+import { buildWellKnownSkillsIndex } from '../../packages/core/skill-bundle.mjs';
 
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(APP_DIR, '..', '..');
@@ -29,6 +30,7 @@ const ALLOWED_SKILL_FILES = new Set([
   'sfx.mjs',
   'media-fetch.mjs',
   'stage-template.tsx',
+  'dayrecap-scan.mjs',
   ...TOOL_IDS.map((id) => `${id}.md`),
 ]);
 
@@ -95,7 +97,7 @@ function resolveAppUrls(env = process.env) {
 function buildOgBlock({ origin }) {
   const title = "Loomsday — It's like Doomsday for Loom.";
   const description =
-    'Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.';
+    'Drop a link or idea. Skip the 4-minute screen recording — launch 11 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.';
   const lines = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeAttr(description)}">`,
@@ -229,6 +231,33 @@ export function createDirectoryServer({ host = HOST, port = PORT, autoStart = tr
       return;
     }
 
+    // Agent Skills well-known discovery manifest (v0.2.0 + legacy Hermes /.well-known/skills/index.json)
+    if (pathname === '/.well-known/agent-skills/index.json' || pathname === '/.well-known/skills/index.json') {
+      try {
+        const skillMarkdown = await fs.readFile(path.join(SKILL_ENGINE_DIR, 'SKILL.md'), 'utf8');
+        const manifest = buildWellKnownSkillsIndex({
+          name: 'loomsday',
+          description:
+            'Universal hardware-adaptive AI video and VibeStack studio engine for 11 standalone apps.',
+          skillMarkdown,
+          files: Array.from(ALLOWED_SKILL_FILES).map((f) => `skills/${f}`),
+        });
+        const buf = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': buf.length,
+          'Cache-Control': 'public, max-age=300',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(method === 'HEAD' ? undefined : buf);
+      } catch {
+        res.writeHead(500, SECURITY_HEADERS);
+        res.end('Well-known skills index unavailable');
+      }
+      return;
+    }
+
     // Universal general SKILL.md
     if (pathname === '/SKILL.md') {
       const ok = await serveFile(res, path.join(SKILL_ENGINE_DIR, 'SKILL.md'), method, {
@@ -241,7 +270,7 @@ export function createDirectoryServer({ host = HOST, port = PORT, autoStart = tr
       return;
     }
 
-    // Allowlisted /skills/:file (general skill, executables, and all 10 app recipes)
+    // Allowlisted /skills/:file (general skill, executables, and all 11 app recipes)
     if (pathname.startsWith('/skills/')) {
       const file = pathname.slice('/skills/'.length);
       if (!ALLOWED_SKILL_FILES.has(file)) {
@@ -267,9 +296,16 @@ export function createDirectoryServer({ host = HOST, port = PORT, autoStart = tr
       return;
     }
 
-    // Shared browser catalog & icons
+    // Shared browser catalog, agent deeplinks & icons
     if (pathname === '/lib/tools.js') {
       const ok = await serveFile(res, path.join(CORE_DIR, 'tools.js'), method, {
+        'Cache-Control': 'public, max-age=60',
+      });
+      if (ok) return;
+    }
+
+    if (pathname === '/lib/agent-deeplinks.js') {
+      const ok = await serveFile(res, path.join(CORE_DIR, 'agent-deeplinks.js'), method, {
         'Cache-Control': 'public, max-age=60',
       });
       if (ok) return;

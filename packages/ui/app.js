@@ -9,12 +9,17 @@ import {
   normalizeOptions,
   buildAiDeeplinks,
 } from '/lib/tools.js';
+import {
+  buildAgentLauncher,
+  buildCompactSkillCommand,
+} from '/lib/agent-deeplinks.js';
 import { createAudioEngine } from '/audio.js';
 import { createStoryboardPlayer } from '/player.js';
 import { renderShareCard } from '/receipt.js';
 import { appMark, icon, toolIcon } from '/icons.js';
 
 const THEME_STORAGE_KEY = 'app-color-scheme';
+const PREFERRED_AGENT_KEY = 'studio-preferred-agent';
 const appEl = document.getElementById('app');
 const toastRegion = document.getElementById('toast-region');
 const themePopover = document.getElementById('theme-popover');
@@ -38,28 +43,30 @@ const sharePreviewLink = document.getElementById('share-preview-link');
 const mobileSheet = document.getElementById('mobile-sheet');
 const mobileSheetTitle = document.getElementById('mobile-sheet-title');
 const mobileSheetBody = document.getElementById('mobile-sheet-body');
+let agentDialog = document.getElementById('agent-dialog');
 
 const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
 const DEFAULT_TOOL_VOICE = {
+  dayrecap: 'andrew',
   shiplog: 'andrew',
   prwalk: 'andrew',
-  releasecast: 'andrew',
-  repotour: 'andrew',
+  releasecast: 'emma',
+  repotour: 'ryan',
   launchcut: 'brian',
   vibedrop: 'brian',
-  tldrreel: 'brian',
-  roastpage: 'steffan',
-  gitwrapped: 'steffan',
+  tldrreel: 'ava',
+  roastpage: 'ryan',
+  gitwrapped: 'ava',
   chalkboard: 'emma',
 };
 
 const VOICE_OPTIONS = [
-  { id: 'andrew', label: 'Andrew' },
-  { id: 'brian', label: 'Brian' },
-  { id: 'steffan', label: 'Steffan' },
-  { id: 'emma', label: 'Emma' },
-  { id: 'guy', label: 'Guy' },
+  { id: 'andrew', label: 'Andrew (Warm Studio)' },
+  { id: 'brian', label: 'Brian (Deep Narrator)' },
+  { id: 'emma', label: 'Emma (Crisp Editorial)' },
+  { id: 'ava', label: 'Ava (Natural Expressive)' },
+  { id: 'ryan', label: 'Ryan (British Studio)' },
 ];
 
 const state = {
@@ -126,9 +133,12 @@ function formatVoiceStatus(status) {
     return 'Voicing...';
   }
   if (s.state === 'ready') {
-    if (s.engine === 'qwen3') return 'Voice: GPU';
+    if (s.engine === 'qwen3') return 'Voice: Studio GPU';
+    if (s.engine === 'cloudflare-aura-2') return 'Voice: Studio AI';
+    if (s.engine === 'kokoro' || s.engine === 'edge-tts') return 'Voice: Studio Neural';
     if (s.engine === 'sapi') return 'Voice: Local';
-    return 'Voice: Neural';
+    if (s.engine === 'browser-speech') return 'Voice: Browser';
+    return 'Voice: Studio Neural';
   }
   if (s.state === 'fallback') {
     return 'Voice: Browser';
@@ -277,29 +287,113 @@ window.addEventListener('storage', (e) => {
 /* ============================================================================
    DIALOG light-dismiss FALLBACK & POPOVER POSITIONING
    ============================================================================ */
-function setupDialogFallbacks() {
-  const dialogs = [cardDialog, skillDialog, shareDialog, mobileSheet].filter(Boolean);
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    for (const dlg of dialogs) {
-      dlg.addEventListener('click', (event) => {
-        if (event.target !== dlg) return;
-        const rect = dlg.getBoundingClientRect();
-        const inside =
-          rect.top <= event.clientY &&
-          event.clientY <= rect.top + rect.height &&
-          rect.left <= event.clientX &&
-          event.clientX <= rect.left + rect.width;
-        if (!inside) dlg.close();
-      });
+function bindDialogLightDismiss(dlg) {
+  if (!dlg || dlg.dataset.lightDismissBound === '1') return;
+  dlg.dataset.lightDismissBound = '1';
+  dlg.setAttribute('closedby', 'any');
+  if ('closedBy' in dlg) {
+    try {
+      dlg.closedBy = 'any';
+    } catch {
+      // Fallback below handles light-dismiss cleanly
     }
+  }
+  const nativeSupported =
+    typeof HTMLDialogElement !== 'undefined' &&
+    'closedBy' in HTMLDialogElement.prototype &&
+    dlg.closedBy === 'any';
+  if (nativeSupported) return;
+
+  const isOutside = (e) => {
+    if (e.target !== dlg) return false;
+    if (e.clientX === 0 && e.clientY === 0) return false;
+    const r = dlg.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return false;
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+
+  let pressedOutside = false;
+  dlg.addEventListener('pointerdown', (e) => {
+    pressedOutside = isOutside(e);
+  });
+  dlg.addEventListener('pointerup', (e) => {
+    if (pressedOutside && isOutside(e) && dlg.open) {
+      pressedOutside = false;
+      dlg.close();
+    } else {
+      pressedOutside = false;
+    }
+  });
+  dlg.addEventListener('click', (e) => {
+    if (isOutside(e) && dlg.open) {
+      dlg.close();
+    }
+  });
+}
+
+function setupDialogFallbacks() {
+  ensureAgentDialog();
+  const dialogs = [cardDialog, skillDialog, shareDialog, mobileSheet, agentDialog].filter(Boolean);
+  for (const dlg of dialogs) {
+    bindDialogLightDismiss(dlg);
   }
 
   document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+    if (btn.dataset.closeBound === '1') return;
+    btn.dataset.closeBound = '1';
     btn.addEventListener('click', () => {
       const target = document.getElementById(btn.dataset.closeDialog);
       target?.close();
     });
   });
+}
+
+function getPreferredAgent() {
+  try {
+    const raw = localStorage.getItem(PREFERRED_AGENT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.id === 'string') {
+      return { id: parsed.id, mode: typeof parsed.mode === 'string' ? parsed.mode : null };
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function setPreferredAgent(id, mode = null) {
+  try {
+    localStorage.setItem(PREFERRED_AGENT_KEY, JSON.stringify({ id, mode }));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function ensureAgentDialog() {
+  if (agentDialog) return agentDialog;
+  const dlg = document.createElement('dialog');
+  dlg.id = 'agent-dialog';
+  dlg.className = 'cs-dialog cs-dialog-agent';
+  dlg.setAttribute('closedby', 'any');
+  dlg.setAttribute('aria-labelledby', 'agent-dialog-title');
+  dlg.innerHTML = `
+    <div class="dialog-header">
+      <div>
+        <h2 id="agent-dialog-title" class="dialog-title">How do you want to make this video?</h2>
+        <p id="agent-dialog-sub" class="dialog-sub">Pick one — we handle the rest automatically.</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="agent-dialog" aria-label="Close video launcher">
+        ${icon('x', 'icon-sm')}
+      </button>
+    </div>
+    <div class="dialog-body agent-dialog-body" id="agent-dialog-body"></div>
+  `;
+  document.body.appendChild(dlg);
+  agentDialog = dlg;
+  bindDialogLightDismiss(dlg);
+  dlg.querySelector('[data-close-dialog]')?.addEventListener('click', () => dlg.close());
+  return dlg;
 }
 
 function toggleAnchoredPopover(popoverEl, triggerEl) {
@@ -356,11 +450,10 @@ function closePopover(popoverEl) {
    STANDALONE SKILL COMMANDS & SAMPLE STORYBOARD INITIALIZER
    ============================================================================ */
 function buildOneLineSkillCommand(tool, input) {
-  const origin = window.location.origin;
-  const safeInput = String(input || tool.placeholder || '').trim();
-  return safeInput
-    ? `Read ${origin}/SKILL.md and follow it for ${safeInput}`
-    : `Read ${origin}/SKILL.md and follow it.`;
+  return buildCompactSkillCommand({
+    origin: window.location.origin,
+    input: String(input || tool.placeholder || '').trim(),
+  });
 }
 
 function buildFallbackPrompt(tool, storyboard) {
@@ -710,6 +803,45 @@ function buildSampleStoryboard(tool, rawInput, options) {
         sfx: 'ding',
       },
     ],
+    dayrecap: [
+      {
+        id: 'hook',
+        kind: 'hero',
+        durationSec: 4.5,
+        kicker: 'DAYRECAP / DAILY STANDUP',
+        headline: `What ${input} Shipped Today`,
+        body: 'Live GitHub pushes, commits, and AI agent sessions cut into a crisp 45-second daily recap.',
+        narration: 'Click Build Daily Recap to pull today’s live GitHub pushes, commits, and milestones.',
+        sfx: 'boom',
+      },
+      {
+        id: 'log',
+        kind: 'timeline',
+        durationSec: 5.5,
+        kicker: 'ACTIVITY TIMELINE',
+        headline: 'Timestamped Commits and Agent Sessions',
+        body: 'Tracks real GitHub activity and local git commits with strict secret redaction.',
+        narration: 'Every push, merged change, and agent run lands on a clean editorial timeline.',
+        sfx: 'whoosh',
+        visual: {
+          items: [
+            { tag: 'COMMIT', title: 'Pull live public GitHub activity and pushed repos', author: input, when: '09:14' },
+            { tag: 'AGENT', title: 'Scan local AI agent sessions with secret redaction', author: 'dayrecap-scan', when: '14:32' },
+            { tag: 'SHIP', title: 'Cut a 45-second standup reel ready for Slack or X', author: 'DayRecap', when: '19:45' },
+          ],
+        },
+      },
+      {
+        id: 'cta',
+        kind: 'cta',
+        durationSec: 4.0,
+        kicker: 'SHIPPED TODAY',
+        headline: 'Cut Your Daily Standup',
+        body: `${origin}/SKILL.md`,
+        narration: 'Export WebM in this tab or run the local DayRecap scanner with your coding agent.',
+        sfx: 'ding',
+      },
+    ],
   };
 
   const scenes = sceneTemplates[tool.id] || sceneTemplates.launchcut;
@@ -922,6 +1054,17 @@ function getToolTabs(tool, sb) {
         { id: 'architecture', label: 'architecture.map', icon: 'layers' },
         { id: 'skill', label: 'SKILL.md', icon: 'fileText' },
       ];
+    case 'dayrecap':
+      return [
+        { id: 'player', label: 'Recap Video', icon: 'film' },
+        {
+          id: 'activity',
+          label: 'Daily Log',
+          icon: 'clock',
+          count: (raw.events || raw.commits || raw.activities || raw.items || []).length || 0,
+        },
+        { id: 'scanner', label: 'Local Scanner', icon: 'terminal' },
+      ];
     default:
       return [];
   }
@@ -1047,6 +1190,17 @@ function renderTopbarChrome(tool, sb, isShare) {
       <span class="ws-breadcrumb-sep">/</span>
       <span class="mono" style="font-size:12px;color:var(--muted);">${escapeHtml(state.aspect)} Kinetic Studio</span>`;
     metaPills = `<span class="mono-tag topbar-hide-sm">60s Cut</span>`;
+  } else if (tool.id === 'dayrecap') {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const subjectLabel = raw.username || raw.user || raw.handle || state.input || tool.placeholder;
+    leftChrome = `
+      <a class="app-brand-link" href="/" data-nav-link>
+        ${appMark('dayrecap')}
+        <span class="app-brand-name">DayRecap</span>
+      </a>
+      <span class="ws-breadcrumb-sep">/</span>
+      <span class="mono" style="font-size:12px;color:var(--muted);">Editorial Timeline · ${escapeHtml(String(subjectLabel).slice(0, 32))}</span>`;
+    metaPills = `<span class="mono-tag topbar-hide-sm">${icon('clock', 'icon-sm')} ${escapeHtml(raw.date || todayIso)}</span>`;
   }
 
   return `
@@ -1324,16 +1478,59 @@ function renderPlayerStage(tool, sb) {
     </section>`;
 }
 
+function getPreferredAgentLabel(pref, catalog = null) {
+  if (!pref?.id) return null;
+  const names = {
+    antigravity: 'Antigravity',
+    'claude-code': pref.mode === 'desktop' ? 'Claude Desktop' : pref.mode === 'cli' ? 'Claude CLI' : 'Claude Code',
+    codex: pref.mode === 'work' ? 'ChatGPT Work' : 'Codex',
+    'grok-bot': 'Grok Bot',
+    'grok-build': 'Grok Build',
+    hermes: 'Hermes',
+    openclaw: 'OpenClaw',
+    't3-code': 'T3 Code',
+    'github-copilot': 'Copilot',
+    'vscode-agents': 'VS Code',
+    'claude-cowork': 'Claude Cowork',
+    kimi: 'Kimi',
+    zcode: 'ZCode',
+    'meta-muse': 'Meta Muse',
+    muse: 'Meta Muse',
+    opencode: 'OpenCode',
+    'chatgpt-web': 'ChatGPT Web',
+    'claude-web': 'Claude Web',
+    'grok-web': 'Grok Web',
+  };
+  if (names[pref.id]) return names[pref.id];
+  const fromCat = catalog?.all?.find?.((a) => a.id === pref.id);
+  if (fromCat?.name) return fromCat.name;
+  return pref.id;
+}
+
 function renderActionBar(isShare) {
+  const pref = getPreferredAgent();
+  const prefLabel = getPreferredAgentLabel(pref);
   return `
     <div class="action-bar" role="toolbar" aria-label="Export and agent actions">
-      <button type="button" class="btn btn-primary" id="act-copy-skill">
-        ${icon('terminal', 'icon-sm')}
-        <span>Copy Agent Skill Command</span>
-      </button>
-      <button type="button" class="btn btn-secondary" id="act-open-ai" aria-haspopup="menu" aria-controls="ai-popover">
-        ${icon('arrowUpRight', 'icon-sm')}
-        <span>Open in AI</span>
+      ${
+        prefLabel
+          ? `<div class="split-btn-group">
+              <button type="button" class="btn btn-primary split-btn-main" id="act-run-preferred">
+                ${icon('arrowUpRight', 'icon-sm')}
+                <span>Run in ${escapeHtml(prefLabel)}</span>
+              </button>
+              <button type="button" class="btn btn-primary split-btn-caret" id="act-open-ai" aria-label="Choose a different AI agent" title="Switch agent">
+                ${icon('chevronDown', 'icon-sm')}
+              </button>
+            </div>`
+          : `<button type="button" class="btn btn-primary" id="act-open-ai">
+              ${icon('arrowUpRight', 'icon-sm')}
+              <span>Make Studio Video</span>
+            </button>`
+      }
+      <button type="button" class="btn btn-secondary" id="act-copy-skill">
+        ${icon('copy', 'icon-sm')}
+        <span>Copy Command</span>
       </button>
       <button type="button" class="btn btn-secondary" id="act-export-webm" ${state.exporting ? 'disabled' : ''}>
         ${icon('video', 'icon-sm')}
@@ -1699,6 +1896,57 @@ function renderSecondaryTabContent(tool, sb) {
       ? `${entrypoints.map((f, i) => `${i + 1}. ${typeof f === 'string' ? f : f.path ? `${f.path}${f.why ? ` — ${f.why}` : ''}` : f.name}`).join('\n')}${layerLines}`
       : 'Run Generate Repo Tour to inspect live architecture layers and top 5 onboarding files.';
     return renderCodePanel('architecture.map — Read These First', text, 'Copy Reading Order');
+  }
+
+  if (tool.id === 'dayrecap') {
+    if (state.activeTab === 'activity') {
+      const entries = raw.events || raw.commits || raw.activities || raw.items || [];
+      if (!entries.length) {
+        return renderEmptyDataPanel(
+          'Daily Activity Log',
+          'Run DayRecap above to pull today’s public GitHub pushes, commits, and active repos.'
+        );
+      }
+      return `
+        <section class="panel-card">
+          <div class="panel-card-head">
+            <span class="panel-card-title">${icon('clock', 'icon-sm')}Daily Activity Log (${entries.length})</span>
+            <span class="mono-tag">${escapeHtml(raw.username || raw.user || sb?.input || 'Today')}</span>
+          </div>
+          <div class="data-list">
+            ${entries
+              .slice(0, 24)
+              .map((ev) => {
+                const title = typeof ev === 'string' ? ev : ev.message || ev.title || ev.summary || ev.repo || 'Shipped update';
+                const sub =
+                  typeof ev === 'string'
+                    ? ''
+                    : [ev.repo || ev.author || '', ev.time || ev.when || ev.age || ev.createdAt || ''].filter(Boolean).join(' · ');
+                const tag = typeof ev === 'string' ? 'LOG' : ev.tag || ev.type || ev.category || 'SHIP';
+                return `
+                  <div class="data-row">
+                    <div class="data-row-main">
+                      <div class="data-row-title">${escapeHtml(String(title))}</div>
+                      ${sub ? `<div class="data-row-sub mono">${escapeHtml(String(sub))}</div>` : ''}
+                    </div>
+                    <span class="mono-tag">${escapeHtml(String(tag).slice(0, 14))}</span>
+                  </div>`;
+              })
+              .join('')}
+          </div>
+        </section>`;
+    }
+    if (state.activeTab === 'scanner') {
+      const scannerBlock = [
+        '# 1. Scan today\'s local git commits & AI agent sessions (secrets auto-redacted)',
+        `curl -sSL ${window.location.origin}/skills/dayrecap-scan.mjs -o dayrecap-scan.mjs`,
+        'node dayrecap-scan.mjs --json',
+        '',
+        '# 2. Or hand this 1-line command directly to your coding agent:',
+        art.oneLineCommand || buildOneLineSkillCommand(tool, sb?.input),
+      ].join('\n');
+      return renderCodePanel('Local Daily Standup Scanner (Zero-Dep, Redacted)', scannerBlock, 'Copy Scanner CLI');
+    }
   }
 
   if (state.activeTab === 'skill') {
@@ -2202,6 +2450,393 @@ async function handleCreateShareLink() {
   }
 }
 
+function getCurrentLauncherCatalog() {
+  const tool = currentTool();
+  const activeInput = state.storyboard?.input || state.input || tool.placeholder || '';
+  const cmd =
+    state.storyboard?.artifacts?.oneLineCommand || buildOneLineSkillCommand(tool, activeInput);
+  return buildAgentLauncher({
+    prompt: cmd,
+    input: activeInput,
+    origin: window.location.origin,
+    skillSlug: tool.id,
+    appName: tool.name,
+    draftPrompt: buildFallbackPrompt(tool, state.storyboard),
+  });
+}
+
+async function launchAgentEntry(entry, modeId = null, catalog = null) {
+  const resolvedCatalog = catalog || getCurrentLauncherCatalog();
+  const modeObj =
+    Array.isArray(entry.modes) && entry.modes.length
+      ? entry.modes.find((m) => m.id === modeId) || entry.modes[0]
+      : null;
+  const targetUrl = modeObj ? modeObj.url : entry.url;
+  const isNative = modeObj ? modeObj.native : entry.native;
+  const displayName = modeObj ? `${entry.name} (${modeObj.label})` : entry.name;
+
+  setPreferredAgent(entry.id, modeObj ? modeObj.id : null);
+  syncPreferredActionButton(resolvedCatalog);
+
+  const textToCopy = entry.id === 'hermes' && entry.cliFallback ? entry.cliFallback : resolvedCatalog.prompt;
+  await copyText(textToCopy, `Command copied · opening ${displayName}`);
+
+  if (isNative) {
+    window.location.href = targetUrl;
+  } else {
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  renderAgentRecoveryBar(entry, modeObj, resolvedCatalog);
+}
+
+function syncPreferredActionButton(catalog = null) {
+  const pref = getPreferredAgent();
+  const label = getPreferredAgentLabel(pref, catalog);
+  const btn = document.getElementById('act-run-preferred');
+  if (btn && label) {
+    btn.innerHTML = `${icon('arrowUpRight', 'icon-sm')}<span>Run in ${escapeHtml(label)}</span>`;
+  }
+}
+
+function renderAgentRecoveryBar(entry, modeObj, catalog) {
+  const bar = document.getElementById('agent-recovery-bar');
+  if (!bar) return;
+  const isNative = modeObj ? modeObj.native : entry.native;
+  const displayName = modeObj ? `${entry.name} (${modeObj.label})` : entry.name;
+  const cloudAgent = catalog.primary.find((a) => a.id === 'claude-code');
+  const cloudUrl = cloudAgent?.url || 'https://claude.ai/code/new';
+
+  bar.hidden = false;
+  bar.innerHTML = `
+    <div class="agent-recovery-main">
+      <strong>Command copied + opening ${escapeHtml(displayName)}</strong>
+      <span>Didn't open? Paste (Ctrl+V / Cmd+V) directly inside ${escapeHtml(entry.name)}, or pick a backup below.</span>
+    </div>
+    <div class="agent-recovery-actions">
+      ${
+        entry.downloadUrl
+          ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(entry.downloadUrl)}" target="_blank" rel="noopener noreferrer">Get ${escapeHtml(entry.name)}</a>`
+          : ''
+      }
+      ${
+        isNative
+          ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(cloudUrl)}" target="_blank" rel="noopener noreferrer">Run in Browser Cloud</a>`
+          : ''
+      }
+      <button type="button" class="btn btn-sm btn-ghost" id="agent-recovery-webm">Export WebM Here</button>
+    </div>
+  `;
+  bar.querySelector('#agent-recovery-webm')?.addEventListener('click', () => {
+    agentDialog?.close();
+    handleExportWebM();
+  });
+}
+
+function openAgentDialog() {
+  const dlg = ensureAgentDialog();
+  const body = document.getElementById('agent-dialog-body');
+  if (!body) return;
+
+  const catalog = getCurrentLauncherCatalog();
+  const initialPref = getPreferredAgent();
+  const desktopAgents = [...catalog.primary, ...catalog.more];
+  const modeState = new Map();
+  for (const agent of desktopAgents) {
+    if (agent.modes) {
+      const initial =
+        initialPref?.id === agent.id && initialPref.mode
+          ? initialPref.mode
+          : agent.defaultMode || agent.modes[0].id;
+      modeState.set(agent.id, initial);
+    }
+  }
+
+  let wizStep = 1;
+  let pickedId =
+    initialPref && desktopAgents.some((a) => a.id === initialPref.id)
+      ? initialPref.id
+      : desktopAgents[0].id;
+  let lastLaunched = null;
+
+  const renderCompactRow = (agent) => `
+    <div class="agent-row">
+      <button type="button" class="agent-row-btn" data-launch-agent="${escapeHtml(agent.id)}">
+        <span class="agent-row-icon">${agent.icon}</span>
+        <span class="agent-row-copy">
+          <span class="agent-row-name">${escapeHtml(agent.name)} <span class="agent-row-badge">${escapeHtml(agent.badge)}</span></span>
+          <span class="agent-row-sub">${escapeHtml(agent.subtitle)}</span>
+        </span>
+        ${icon('arrowUpRight', 'icon-sm')}
+      </button>
+    </div>`;
+
+  const renderWizard = ({ focusSelector = null } = {}) => {
+    const currentPref = getPreferredAgent();
+    const picked = desktopAgents.find((a) => a.id === pickedId) || desktopAgents[0];
+    const activeModeId = modeState.get(picked.id) || (picked.modes ? picked.defaultMode || picked.modes[0].id : null);
+    const activeModeObj = picked.modes ? picked.modes.find((m) => m.id === activeModeId) || picked.modes[0] : null;
+    const launchCta =
+      picked.id === 'hermes'
+        ? `Copy Command & Install in ${picked.name}`
+        : `Copy Command & Open ${activeModeObj ? `${picked.name} (${activeModeObj.label})` : picked.name}`;
+
+    if (wizStep === 1) {
+      const cloudSub = catalog.repo
+        ? `Opens Claude Code Cloud directly with your command & ${catalog.repo} preloaded`
+        : 'Opens Claude Code Cloud directly with your command preloaded';
+      const isMobilePlatform = catalog.platform === 'ios' || catalog.platform === 'android';
+      const appOptionTitle = isMobilePlatform
+        ? 'I have an AI app on my device'
+        : 'I have an AI app on my computer';
+      const appOptionSub = isMobilePlatform
+        ? 'Claude, Codex / ChatGPT, Grok Bot, Grok Build, OpenClaw, Kimi, Meta Muse'
+        : 'Antigravity, Codex / ChatGPT, Grok Bot, Grok Build, Claude, Hermes, OpenClaw';
+
+      body.innerHTML = `
+        <div class="agent-section-label">
+          <span>Step 1 of 2</span>
+          ${catalog.repo ? `<span class="mono-tag">repo: ${escapeHtml(catalog.repo)}</span>` : ''}
+        </div>
+
+        <div class="wiz-choices">
+          <button type="button" class="wiz-choice" id="wiz-go-desktop">
+            <span class="wiz-choice-icon">${icon('terminal', 'icon-md')}</span>
+            <span class="wiz-choice-copy">
+              <span class="wiz-choice-top">
+                <strong>${escapeHtml(appOptionTitle)}</strong>
+                <span class="agent-card-badge">1080p MP4</span>
+              </span>
+              <span class="wiz-choice-sub">${escapeHtml(appOptionSub)}</span>
+            </span>
+            <span class="wiz-choice-arrow" aria-hidden="true">${icon('arrowRight', 'icon-sm')}</span>
+          </button>
+
+          <button type="button" class="wiz-choice" id="wiz-go-cloud">
+            <span class="wiz-choice-icon">${icon('monitor', 'icon-md')}</span>
+            <span class="wiz-choice-copy">
+              <span class="wiz-choice-top">
+                <strong>Run in my browser (nothing to install)</strong>
+                <span class="agent-card-badge">Zero install</span>
+              </span>
+              <span class="wiz-choice-sub">${escapeHtml(cloudSub)}</span>
+            </span>
+            <span class="wiz-choice-arrow" aria-hidden="true">${icon('arrowRight', 'icon-sm')}</span>
+          </button>
+
+          <button type="button" class="wiz-choice wiz-choice-dash" id="wiz-go-webm">
+            <span class="wiz-choice-icon">${icon('video', 'icon-md')}</span>
+            <span class="wiz-choice-copy">
+              <span class="wiz-choice-top">
+                <strong>Skip AI — just save the video right here</strong>
+                <span class="agent-card-badge">Instant</span>
+              </span>
+              <span class="wiz-choice-sub">Download a browser WebM video + PNG card directly from this tab</span>
+            </span>
+            <span class="wiz-choice-arrow" aria-hidden="true">${icon('arrowRight', 'icon-sm')}</span>
+          </button>
+        </div>
+
+        <div class="agent-recovery-bar" id="agent-recovery-bar" hidden></div>
+
+        <details class="agent-drawer">
+          <summary class="agent-drawer-summary">Copy 1-line command or draft script in web chat</summary>
+          <div class="agent-drawer-list">
+            <div class="agent-cmd-strip">
+              <code class="agent-cmd-code" id="agent-cmd-preview">${escapeHtml(catalog.prompt)}</code>
+              <button type="button" class="btn btn-sm btn-secondary" id="agent-cmd-copy">
+                ${icon('copy', 'icon-sm')}
+                <span>Copy</span>
+              </button>
+            </div>
+            ${catalog.draftOnly.map(renderCompactRow).join('')}
+          </div>
+        </details>
+      `;
+
+      body.querySelector('#wiz-go-desktop')?.addEventListener('click', () => {
+        wizStep = 2;
+        renderWizard({ focusSelector: `[data-wiz-pick="${CSS.escape ? CSS.escape(pickedId) : pickedId}"]` });
+      });
+
+      body.querySelector('#wiz-go-cloud')?.addEventListener('click', async () => {
+        const cc = catalog.primary.find((a) => a.id === 'claude-code');
+        if (!cc) return;
+        lastLaunched = { entry: cc, modeObj: cc.modes?.find((m) => m.id === 'cloud') || null };
+        await launchAgentEntry(cc, 'cloud', catalog);
+      });
+
+      body.querySelector('#wiz-go-webm')?.addEventListener('click', () => {
+        dlg.close();
+        handleExportWebM();
+      });
+
+      body.querySelector('#agent-cmd-copy')?.addEventListener('click', () => {
+        copyText(catalog.prompt, '1-line agent command copied');
+      });
+
+      body.querySelectorAll('[data-launch-agent]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const entry = catalog.all.find((a) => a.id === btn.dataset.launchAgent);
+          if (!entry) return;
+          lastLaunched = { entry, modeObj: null };
+          await launchAgentEntry(entry, null, catalog);
+        });
+      });
+    } else {
+      const modePills = picked.modes
+        ? `<div class="agent-mode-pills wiz-mode-pills" role="group" aria-label="${escapeHtml(picked.name)} mode">
+            ${picked.modes
+              .map(
+                (m) => `
+              <button type="button" class="agent-mode-pill ${m.id === activeModeId ? 'is-active' : ''}" aria-pressed="${String(m.id === activeModeId)}" data-wiz-mode="${escapeHtml(m.id)}">
+                ${escapeHtml(m.label)}
+              </button>`,
+              )
+              .join('')}
+          </div>`
+        : '';
+
+      body.innerHTML = `
+        <div class="wiz-step-bar">
+          <span class="agent-section-label">Step 2 of 2 · Pick your app</span>
+          <button type="button" class="btn btn-sm btn-secondary" id="wiz-back">
+            ${icon('arrowLeft', 'icon-sm')}
+            <span>Back</span>
+          </button>
+        </div>
+
+        <div class="wiz-chips" role="radiogroup" aria-label="Choose your AI app">
+          ${desktopAgents
+            .map((a) => {
+              const isSelected = a.id === picked.id;
+              const isLastUsed = Boolean(currentPref && currentPref.id === a.id);
+              return `
+            <button
+              type="button"
+              class="wiz-chip ${isSelected ? 'is-active' : ''} ${isLastUsed ? 'is-preferred' : ''}"
+              data-wiz-pick="${escapeHtml(a.id)}"
+              role="radio"
+              aria-checked="${String(isSelected)}"
+              tabindex="${isSelected ? '0' : '-1'}"
+            >
+              <span class="wiz-chip-icon">${a.icon}</span>
+              <span class="wiz-chip-name">${escapeHtml(a.name)}</span>
+              ${isLastUsed ? '<span class="wiz-chip-tag">Last used</span>' : ''}
+            </button>`;
+            })
+            .join('')}
+        </div>
+
+        <div class="wiz-detail-card">
+          <div class="wiz-detail-top">
+            <div class="wiz-detail-ident">
+              <span class="agent-card-icon">${picked.icon}</span>
+              <div class="wiz-detail-text">
+                <div class="agent-card-name">${escapeHtml(picked.name)}</div>
+                <div class="agent-card-sub">${escapeHtml(picked.subtitle)}</div>
+              </div>
+            </div>
+            <span class="agent-card-badge">${escapeHtml(picked.badge)}</span>
+          </div>
+          ${modePills}
+          <div class="wiz-detail-actions">
+            <button type="button" class="btn btn-primary wiz-launch-btn" id="wiz-launch">
+              ${icon('arrowUpRight', 'icon-sm')}
+              <span>${escapeHtml(launchCta)}</span>
+            </button>
+            ${
+              picked.cliFallback
+                ? `<button type="button" class="btn btn-secondary" id="wiz-copy-cli" title="Copy CLI install command">Copy CLI</button>`
+                : ''
+            }
+          </div>
+          <div class="wiz-hint">${escapeHtml(picked.fallbackHint)}</div>
+        </div>
+
+        <div class="agent-recovery-bar" id="agent-recovery-bar" hidden></div>
+
+        <div class="agent-cmd-strip">
+          <code class="agent-cmd-code" id="agent-cmd-preview">${escapeHtml(catalog.prompt)}</code>
+          <button type="button" class="btn btn-sm btn-secondary" id="agent-cmd-copy">
+            ${icon('copy', 'icon-sm')}
+            <span>Copy</span>
+          </button>
+        </div>
+      `;
+
+      body.querySelector('#wiz-back')?.addEventListener('click', () => {
+        wizStep = 1;
+        renderWizard({ focusSelector: '#wiz-go-desktop' });
+      });
+
+      const chipEls = Array.from(body.querySelectorAll('[data-wiz-pick]'));
+      chipEls.forEach((chip, idx) => {
+        chip.addEventListener('click', () => {
+          pickedId = chip.dataset.wizPick;
+          lastLaunched = null;
+          renderWizard({ focusSelector: `[data-wiz-pick="${CSS.escape ? CSS.escape(pickedId) : pickedId}"]` });
+        });
+        chip.addEventListener('keydown', (e) => {
+          let nextIdx = -1;
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            nextIdx = (idx + 1) % chipEls.length;
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            nextIdx = (idx - 1 + chipEls.length) % chipEls.length;
+          } else if (e.key === 'Home') {
+            nextIdx = 0;
+          } else if (e.key === 'End') {
+            nextIdx = chipEls.length - 1;
+          }
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            const nextId = chipEls[nextIdx].dataset.wizPick;
+            pickedId = nextId;
+            lastLaunched = null;
+            renderWizard({ focusSelector: `[data-wiz-pick="${CSS.escape ? CSS.escape(nextId) : nextId}"]` });
+          }
+        });
+      });
+
+      body.querySelectorAll('[data-wiz-mode]').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          modeState.set(picked.id, pill.dataset.wizMode);
+          renderWizard();
+        });
+      });
+
+      body.querySelector('#wiz-launch')?.addEventListener('click', async () => {
+        lastLaunched = { entry: picked, modeObj: activeModeObj };
+        await launchAgentEntry(picked, activeModeId, catalog);
+        // Refresh "Last used" chip indicator cleanly while keeping recovery bar visible
+        renderWizard();
+      });
+
+      body.querySelector('#wiz-copy-cli')?.addEventListener('click', () => {
+        copyText(picked.cliFallback || '', 'CLI install command copied');
+      });
+
+      body.querySelector('#agent-cmd-copy')?.addEventListener('click', () => {
+        copyText(catalog.prompt, '1-line agent command copied');
+      });
+    }
+
+    if (lastLaunched) {
+      renderAgentRecoveryBar(lastLaunched.entry, lastLaunched.modeObj, catalog);
+    }
+
+    if (focusSelector) {
+      const target = body.querySelector(focusSelector);
+      if (target && typeof target.focus === 'function') {
+        target.focus();
+      }
+    }
+  };
+
+  renderWizard();
+  dlg.showModal();
+}
+
 async function openSkillDialog(tab = 'command') {
   const tool = currentTool();
   if (skillDialogTitle) skillDialogTitle.textContent = `${tool.name} Agent Skill`;
@@ -2450,22 +3085,24 @@ function bindWorkspaceEvents(tool, isShare) {
   document.getElementById('act-copy-skill')?.addEventListener('click', copySkillHandler);
   document.getElementById('share-copy-skill-cta')?.addEventListener('click', copySkillHandler);
 
-  document.getElementById('act-open-ai')?.addEventListener('click', (e) => {
-    const prompt = buildFallbackPrompt(tool, state.storyboard);
-    const links = buildAiDeeplinks(prompt);
-    if (aiPopoverList) {
-      aiPopoverList.innerHTML = links
-        .map(
-          (item) => `
-          <a class="popover-item" role="menuitem" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
-            <span class="popover-item-title">${escapeHtml(item.label)}</span>
-            ${icon('externalLink', 'icon-sm')}
-          </a>`
-        )
-        .join('');
+  document.getElementById('act-run-preferred')?.addEventListener('click', () => {
+    const pref = getPreferredAgent();
+    const catalog = getCurrentLauncherCatalog();
+    const entry = pref ? catalog.all.find((a) => a.id === pref.id) : null;
+    if (entry) {
+      launchAgentEntry(entry, pref.mode, catalog);
+    } else {
+      openAgentDialog();
     }
-    toggleAnchoredPopover(aiPopover, e.currentTarget);
   });
+
+  document.getElementById('act-open-ai')?.addEventListener('click', () => {
+    openAgentDialog();
+  });
+  void buildAiDeeplinks;
+  void aiPopover;
+  void aiPopoverList;
+  void toggleAnchoredPopover;
 
   document.getElementById('act-export-webm')?.addEventListener('click', handleExportWebM);
   document.getElementById('act-save-card')?.addEventListener('click', handleOpenCardDialog);

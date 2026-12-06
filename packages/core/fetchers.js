@@ -72,9 +72,14 @@ function shortenSpoken(str, maxWords = 14) {
     .replace(/\s+/g, ' ')
     .trim();
   if (!clean) return '';
+  const trimTrailing = (text) =>
+    String(text || '')
+      .replace(/[,:;—.-]+$/, '')
+      .replace(/\s+\b(and|or|the|a|an|with|for|to|of|in|on|by)\b$/i, '')
+      .replace(/[,:;—.-]+$/, '');
   const words = clean.split(' ');
   if (words.length <= maxWords) {
-    return clean.replace(/[.]+$/, '').replace(/[,:;—-]+$/, '');
+    return trimTrailing(clean);
   }
   // Prefer ending cleanly on an existing sentence boundary within budget
   const sentences = clean.split(/(?<=[.!?])\s+/);
@@ -88,9 +93,9 @@ function shortenSpoken(str, maxWords = 14) {
     }
   }
   if (acc && acc.split(' ').length >= 4) {
-    return acc.replace(/[.]+$/, '');
+    return trimTrailing(acc);
   }
-  return words.slice(0, maxWords).join(' ').replace(/[,:;—.-]+$/, '');
+  return trimTrailing(words.slice(0, maxWords).join(' '));
 }
 
 function firstClause(str, maxLen = 72) {
@@ -1283,12 +1288,15 @@ async function buildVibeDrop({ input, options, origin }) {
       id: 'hero',
       kind: 'hero',
       durationSec: 4.8,
-      kicker: 'THE IDEA',
+      kicker: 'VIBESTACK BLUEPRINT',
       headline: domain.title,
       body: idea,
-      narration: `One sentence in, a bulletproof app plan out. Let us map ${domain.title}.`,
+      narration: `Most weekend apps break on the second click. Here is the verified blueprint for ${domain.title}.`,
       sfx: 'boom',
       visual: {
+        imageUrl: buildGithubSocialPreviewProxy('lalalune', 'vibestack'),
+        screenshotUrl: toScreenshotUrl('https://vibestack.fun'),
+        avatarUrl: buildGithubAvatarProxy(null, 'lalalune'),
         tags: ['4 Safety Rules', '4 User Flows', scope],
         metrics: [
           { label: 'Guardrails', value: String(domain.invariants.length) },
@@ -1301,17 +1309,17 @@ async function buildVibeDrop({ input, options, origin }) {
       id: 'flow',
       kind: 'diagram',
       durationSec: 5.5,
-      kicker: 'HOW IT WORKS',
-      headline: 'Four clean steps from open to done',
+      kicker: 'STATE MACHINE',
+      headline: 'Four exact transitions from open to done',
       body: domain.steps.map((s) => s.label).join(' -> '),
-      narration: `Before touching fragile UI, we lock down the four exact steps users take.`,
+      narration: `Before touching fragile screens, we wire the four exact transitions users take.`,
       sfx: 'whoosh',
       visual: {
         nodes: domain.steps,
         edges: [
           { from: 's1', to: 's2', label: 'next' },
           { from: 's2', to: 's3', label: 'check' },
-          { from: 's3', to: 's4', label: 'done' },
+          { from: 's3', to: 's4', label: 'lock' },
         ],
       },
     }),
@@ -1319,24 +1327,24 @@ async function buildVibeDrop({ input, options, origin }) {
       id: 'rules',
       kind: 'kinetic',
       durationSec: 5.5,
-      kicker: 'THE GUARDRAILS',
-      headline: 'Four bugs made impossible upfront',
+      kicker: 'ZERO BUGS ALLOWED',
+      headline: 'Four failure modes banned upfront',
       body: domain.invariants[0],
       narration: endSentence(shortenSpoken(domain.invariants[0], 15)),
       sfx: 'pop',
       visual: {
         bullets: domain.invariants.slice(0, 3),
-        source: `${domain.title} Safety Rules`,
+        source: `${domain.title} Guardrails`,
       },
     }),
     makeScene({
       id: 'model',
       kind: 'diff',
       durationSec: 5.5,
-      kicker: 'STATE CHECK',
-      headline: `Verified rules for ${slug}`,
-      body: 'Every action passes automated safety checks before saving a single change.',
-      narration: `These rules run automatically on every build, catching math bugs and double clicks early.`,
+      kicker: 'QUINT + DAFNY',
+      headline: `Proven state rules for ${slug}`,
+      body: 'Every write passes automated safety checks before saving a single byte.',
+      narration: `These checks run on every build, catching double clicks and broken math before deploy.`,
       sfx: 'keys',
       visual: {
         file: `spec/${slug}.qnt`,
@@ -1352,12 +1360,12 @@ async function buildVibeDrop({ input, options, origin }) {
       id: 'cta',
       kind: 'cta',
       durationSec: 4.5,
-      kicker: chainVideo ? 'BUILD AND LAUNCH' : 'READY TO BUILD',
+      kicker: chainVideo ? 'BUILD & LAUNCH' : 'READY TO SHIP',
       headline: `Ship ${domain.title}`,
       body: chainVideo
-        ? 'Hand this blueprint to your coding agent, verify it, and cut the launch video.'
-        : 'Copy the one-line prompt and let your coding agent build it cleanly.',
-      narration: `Copy the blueprint and watch your coding agent ship ${domain.title} cleanly.`,
+        ? 'Hand this spec to your coding agent, pass pnpm check, and cut the launch reel.'
+        : 'Copy the one-line command and let your coding agent scaffold it cleanly.',
+      narration: `Copy one command and watch your coding agent ship ${domain.title} with proofs attached.`,
       sfx: 'ding',
       visual: {
         command: bootstrapCmd,
@@ -1392,10 +1400,10 @@ async function buildVibeDrop({ input, options, origin }) {
     aspect: tool.defaultAspect,
     theme: tool.theme,
     media: {
-      avatarUrl: null,
-      heroImageUrl: null,
-      screenshotUrl: null,
-      faviconUrl: null,
+      avatarUrl: buildGithubAvatarProxy(null, 'lalalune'),
+      heroImageUrl: buildGithubSocialPreviewProxy('lalalune', 'vibestack'),
+      screenshotUrl: toScreenshotUrl('https://vibestack.fun'),
+      faviconUrl: toProxyMediaUrl('https://vibestack.fun/favicon.ico'),
       brandLabel: domain.title,
     },
     metrics: [
@@ -1576,17 +1584,18 @@ async function buildShipLog({ input, options, origin, env }) {
       id: 'hero',
       kind: 'hero',
       durationSec: 4.8,
-      kicker: 'THE RECAP',
+      kicker: 'SHIPPED RECEIPT',
       headline: fullName,
       body: desc,
-      narration: `Here is what shipped on ${repo}: ${plural(commits.length, 'update')} from ${leadSummary}.`,
+      narration: `No status meeting needed. ${repo} landed ${plural(commits.length, 'commit')} from ${leadSummary}.`,
       sfx: 'boom',
       visual: {
         repo: fullName,
         avatarUrl: ownerAvatarUrl,
+        imageUrl: heroImageUrl,
         tags: [primaryLang, windowLabel, `${stars} stars`],
         metrics: [
-          { label: 'Updates', value: String(commits.length) },
+          { label: 'Commits', value: String(commits.length) },
           { label: 'Merged PRs', value: String(mergedPrs.length) },
           { label: 'Builders', value: String(topAuthors.length) },
         ],
@@ -1597,9 +1606,9 @@ async function buildShipLog({ input, options, origin, env }) {
       kind: 'timeline',
       durationSec: 5.8,
       kicker: 'WHAT MOVED',
-      headline: `${plural(commits.length, 'update')} in the ${windowLabel.toLowerCase()}`,
-      body: `Biggest focus went into ${themePhrase}, led by @${leadAuthor}.`,
-      narration: `Momentum centered on ${themePhrase}, with ${leadAuthor} driving the pace.`,
+      headline: `${plural(commits.length, 'commit')} in the ${windowLabel.toLowerCase()}`,
+      body: `Work clustered around ${themePhrase}, with @${leadAuthor} driving the branch.`,
+      narration: `Most of the commits hit ${themePhrase}, with ${leadAuthor} setting the pace.`,
       sfx: 'whoosh',
       visual: {
         bars: themeBars,
@@ -1611,14 +1620,14 @@ async function buildShipLog({ input, options, origin, env }) {
       id: 'highlights',
       kind: 'timeline',
       durationSec: 5.8,
-      kicker: 'STANDOUT WINS',
+      kicker: 'COMMIT RECEIPTS',
       headline: topHighlight0,
       body: topHighlight1
         ? `Followed up with: ${topHighlight1}.`
-        : `Shipped directly to ${repoInfo?.default_branch || 'main'} by @${leadAuthor}.`,
+        : `Landed directly on ${repoInfo?.default_branch || 'main'} by @${leadAuthor}.`,
       narration: topHighlight1
-        ? `Top highlights: ${shortenSpoken(topHighlight0, 8)}, plus ${shortenSpoken(topHighlight1, 7)}.`
-        : `Headline update: ${shortenSpoken(topHighlight0, 12)}.`,
+        ? `Top receipts: ${shortenSpoken(topHighlight0, 8)}, plus ${shortenSpoken(topHighlight1, 7)}.`
+        : `Headline ship: ${shortenSpoken(topHighlight0, 12)}.`,
       sfx: 'pop',
       visual: {
         commits: publicCommits.slice(0, 4),
@@ -1629,19 +1638,19 @@ async function buildShipLog({ input, options, origin, env }) {
       id: 'prs',
       kind: 'diff',
       durationSec: 5.2,
-      kicker: mergedPrs.length > 0 ? 'MERGED WORK' : 'FAST LANE',
+      kicker: mergedPrs.length > 0 ? 'MERGED WORK' : 'STRAIGHT TO MAIN',
       headline:
         mergedPrs.length > 0
-          ? `${plural(mergedPrs.length, 'pull request')} merged cleanly`
-          : 'Straight to main, zero waiting around',
+          ? `${plural(mergedPrs.length, 'pull request')} merged clean`
+          : 'Direct to main, zero review drag',
       body:
         mergedPrs.length > 0
-          ? `Latest merged: ${humanizeCommitMessage(mergedPrs[0].title, 82)}.`
-          : `All ${plural(commits.length, 'update')} went straight to ${repoInfo?.default_branch || 'main'} with zero review drag.`,
+          ? `Latest merge: ${humanizeCommitMessage(mergedPrs[0].title, 82)}.`
+          : `All ${plural(commits.length, 'commit')} landed straight on ${repoInfo?.default_branch || 'main'}.`,
       narration:
         mergedPrs.length > 0
-          ? `${plural(mergedPrs.length, 'pull request')} merged, including ${shortenSpoken(humanizeCommitMessage(mergedPrs[0].title, 60), 9)}.`
-          : `Zero committee meetings here — ${plural(commits.length, 'update')} shipped straight to the main branch.`,
+          ? `${plural(mergedPrs.length, 'pull request')} merged clean, starting with ${shortenSpoken(humanizeCommitMessage(mergedPrs[0].title, 60), 9)}.`
+          : `Zero committee meetings here — ${plural(commits.length, 'commit')} went straight to ${repoInfo?.default_branch || 'main'}.`,
       sfx: 'click',
       visual: {
         file: `${fullName} · ${repoInfo?.default_branch || 'main'}`,
@@ -1663,14 +1672,14 @@ async function buildShipLog({ input, options, origin, env }) {
       id: 'cta',
       kind: 'cta',
       durationSec: 4.5,
-      kicker: 'THE WRAP',
+      kicker: 'MERGED',
       headline: fullName,
-      body: `${plural(commits.length, 'real update')} in the ${windowLabel.toLowerCase()}. Share this clip and skip the status meeting.`,
-      narration: `That is the ${repo} recap. Drop this clip in Slack and skip the status call.`,
+      body: `${plural(commits.length, 'real commit')} in the ${windowLabel.toLowerCase()}. Drop this receipt in Slack and cancel standup.`,
+      narration: `That is the ${repo} receipt. Drop this clip in Slack and cancel standup.`,
       sfx: 'ding',
       visual: {
         url: `https://github.com/${fullName}`,
-        badge: `${plural(commits.length, 'update')} · ${windowLabel}`,
+        badge: `${plural(commits.length, 'commit')} · ${windowLabel}`,
         tagline: desc,
       },
     }),
@@ -1779,13 +1788,15 @@ async function buildLaunchCut({ input, options, origin }) {
       id: 'hook',
       kind: 'hero',
       durationSec: sceneDur,
-      kicker: 'THE LAUNCH',
+      kicker: 'LIVE LAUNCH',
       headline: heroHeading,
       body: subCopy,
       narration: `Meet ${prettyBrand}. ${endSentence(shortenSpoken(subCopy, 13))}`,
       sfx: 'boom',
       visual: {
         url: page.url,
+        screenshotUrl: media.screenshotUrl,
+        imageUrl: media.heroImageUrl,
         tags: [page.domain, primaryCta, pacing],
         metrics: [
           { label: 'Site', value: page.domain },
@@ -1798,18 +1809,19 @@ async function buildLaunchCut({ input, options, origin }) {
       id: 'problem',
       kind: 'kinetic',
       durationSec: sceneDur,
-      kicker: 'THE FRICTION',
-      headline: 'Good tools skip the setup tax.',
+      kicker: 'THE OLD WAY',
+      headline: 'Skip the ten-tab setup tax.',
       body:
         firstClause(page.paragraphs[1], 140) ||
-        `Most workflows bury simple tasks under ten tabs and slow menus.`,
-      narration: `Nobody wants ten tabs and clunky setup just to finish one simple job.`,
+        `Most tools make you fight onboarding modals before showing anything real.`,
+      narration: `Skip the ten-tab ritual. ${prettyBrand} opens straight to the actual work.`,
       sfx: 'whoosh',
       visual: {
-        words: ['Less', 'friction.', 'Faster', 'results.'],
+        screenshotUrl: media.screenshotUrl,
+        words: ['Open', 'fast.', 'Click', 'once.'],
         source: page.domain,
         bullets: [
-          'Opens straight to the work',
+          'Zero onboarding tour popups',
           cleanText(subCopy, 86),
           `Live now at ${page.domain}`,
         ],
@@ -1819,14 +1831,15 @@ async function buildLaunchCut({ input, options, origin }) {
       id: 'hero-demo',
       kind: 'roast',
       durationSec: sceneDur + 1,
-      kicker: 'LIVE LOOK',
+      kicker: 'ON SCREEN',
       headline: `Inside ${page.domain}`,
-      body: `Open the live app and click "${primaryCta}" — zero hoops.`,
-      narration: `Here is ${prettyBrand} live on screen. Clean layout, clear headline, one obvious click.`,
+      body: `Load ${page.domain} and hit "${primaryCta}" — zero detours.`,
+      narration: `Here is ${prettyBrand} live on screen: one crisp layout, clear headline, one obvious click on ${shortenSpoken(primaryCta, 4)}.`,
       sfx: 'click',
       visual: {
         mode: 'demo',
         url: page.url,
+        screenshotUrl: media.screenshotUrl,
         originalH1: heroHeading,
         ctaText: primaryCta,
         score: 96,
@@ -1845,12 +1858,12 @@ async function buildLaunchCut({ input, options, origin }) {
       id: 'key-flow',
       kind: 'diagram',
       durationSec: sceneDur,
-      kicker: 'HOW IT WORKS',
-      headline: featureHeadings[0] || `How ${prettyBrand} works`,
+      kicker: 'THREE BEATS',
+      headline: featureHeadings[0] || `How ${prettyBrand} runs`,
       body:
         featureHeadings.slice(0, 3).join(' · ') ||
-        'Open the site, hit the main action, and walk away with a finished result.',
-      narration: `Three simple beats: open ${prettyBrand}, run ${shortenSpoken(primaryCta, 4)}, and get your result.`,
+        'Open the site, trigger the main action, and walk away with the output.',
+      narration: `Three fast beats: open ${page.domain}, hit ${shortenSpoken(primaryCta, 4)}, and grab the finished output.`,
       sfx: 'pop',
       visual: {
         nodes: [
@@ -1859,12 +1872,12 @@ async function buildLaunchCut({ input, options, origin }) {
           {
             id: 'out',
             label: 'Finished Result',
-            sub: cleanText(featureHeadings[0] || 'Ready to share', 24),
+            sub: cleanText(featureHeadings[0] || 'Ready to ship', 24),
           },
         ],
         edges: [
           { from: 'in', to: 'act', label: '1 click' },
-          { from: 'act', to: 'out', label: 'instant' },
+          { from: 'act', to: 'out', label: 'live' },
         ],
       },
     }),
@@ -1872,10 +1885,10 @@ async function buildLaunchCut({ input, options, origin }) {
       id: 'proof',
       kind: 'timeline',
       durationSec: sceneDur,
-      kicker: 'WHY IT STANDS OUT',
-      headline: featureHeadings[1] || 'Built fast. Built focused.',
-      body: `${prettyBrand} keeps the interface tight so visitors get value on the first visit.`,
-      narration: `No bloated menus or guesswork — ${prettyBrand} puts the best part right in front of you.`,
+      kicker: 'BUILT TIGHT',
+      headline: featureHeadings[1] || 'Fast page. Zero filler.',
+      body: `${prettyBrand} puts the real product above the fold on the first visit.`,
+      narration: `No bloated menus or pitch decks — ${prettyBrand} puts the payoff right up front.`,
       sfx: 'whoosh',
       visual: {
         commits: (featureHeadings.length
@@ -1884,7 +1897,7 @@ async function buildLaunchCut({ input, options, origin }) {
         )
           .slice(0, 4)
           .map((f, i) => ({
-            sha: ['HOOK', 'FLOW', 'SPEED', 'SHIP'][i % 4],
+            sha: ['HOOK', 'FLOW', 'SPEED', 'LIVE'][i % 4],
             message: cleanText(f, 70),
             author: page.domain,
           })),
@@ -1894,13 +1907,14 @@ async function buildLaunchCut({ input, options, origin }) {
       id: 'cta',
       kind: 'cta',
       durationSec: sceneDur,
-      kicker: 'TRY IT LIVE',
+      kicker: 'LIVE NOW',
       headline: page.domain,
       body: `${primaryCta} — open now at ${page.domain}.`,
-      narration: `Check out ${prettyBrand} right now at ${page.domain}.`,
+      narration: `Try ${prettyBrand} live right now at ${page.domain}.`,
       sfx: 'ding',
       visual: {
         url: page.url,
+        screenshotUrl: media.screenshotUrl,
         badge: primaryCta,
         tagline: heroHeading,
       },
@@ -2120,16 +2134,17 @@ async function buildPrWalk({ input, options, origin, env }) {
         id: 'hero',
         kind: 'hero',
         durationSec: 4.8,
-        kicker: isReviewer ? 'REVIEW BRIEF' : 'AUTHOR TOUR',
+        kicker: isReviewer ? 'PR REVIEW' : 'AUTHOR BRIEF',
         headline: prTitle,
         body: `${fullName} #${pullNumber} by @${prAuthor} · ${plural(changedFilesCount, 'file')} · +${additions} / -${deletions}`,
         narration: isReviewer
-          ? `Pull request ${pullNumber} in ${repo}: ${plural(changedFilesCount, 'file')} changed with a ${blastRadius.toLowerCase()} footprint.`
-          : `Walking through pull request ${pullNumber} in ${repo} so reviewers know exactly where to look.`,
+          ? `Pull request ${pullNumber} on ${repo}: plus ${additions}, minus ${deletions} across ${plural(changedFilesCount, 'file')}.`
+          : `Author brief for pull request ${pullNumber} on ${repo}: where the real diff lives.`,
         sfx: 'boom',
         visual: {
           repo: `${fullName} #${pullNumber}`,
           avatarUrl: prAuthorAvatar,
+          imageUrl: heroImageUrl,
           tags: [prState, `+${additions} -${deletions}`, `${blastRadius} Scope`],
           metrics: [
             { label: 'Files', value: String(changedFilesCount) },
@@ -2150,8 +2165,8 @@ async function buildPrWalk({ input, options, origin, env }) {
             .map((h) => `${h.shortName} (${h.reasons[0]})`)
             .join(' · ') || 'Tightly scoped change set',
         narration: isReviewer
-          ? `Do not read files alphabetically — start right where the core behavior shifts.`
-          : `Lead your description with these key files so nobody wastes time hunting context.`,
+          ? `Skip reading the diff alphabetically — jump straight to where runtime behavior actually shifts.`
+          : `Lead your PR summary with these files so reviewers skip the context hunt.`,
         sfx: 'whoosh',
         visual: {
           nodes: (hotspots.length ? hotspots.slice(0, 4) : [topFile]).map((h, idx) => ({
@@ -2169,12 +2184,12 @@ async function buildPrWalk({ input, options, origin, env }) {
         id: 'hotspot',
         kind: 'diff',
         durationSec: 6.2,
-        kicker: isReviewer ? 'LOOK HERE FIRST' : 'THE MAIN CHANGE',
+        kicker: isReviewer ? 'CHECK FIRST' : 'CORE DIFF',
         headline: topFile.shortName,
-        body: `${topFile.reasons[0]} — ${topFile.additions} lines added, ${topFile.deletions} removed.`,
+        body: `${topFile.reasons[0]} — +${topFile.additions} / -${topFile.deletions} lines.`,
         narration: isReviewer
-          ? `Check ${topFile.shortName} first. It carries the biggest logic change in this pull request.`
-          : `Here is the heart of the update inside ${topFile.shortName}, kept clean and easy to follow.`,
+          ? `Open ${topFile.shortName} first. It carries ${topFile.additions} additions and the highest risk in this PR.`
+          : `Here is the heart of the patch inside ${topFile.shortName}, isolated from boilerplate edits.`,
         sfx: 'keys',
         visual: {
           file: topFile.filename,
@@ -2192,15 +2207,15 @@ async function buildPrWalk({ input, options, origin, env }) {
         id: 'files-breakdown',
         kind: 'timeline',
         durationSec: 5.5,
-        kicker: 'CHANGED FILES',
-        headline: 'Where the edits actually landed',
+        kicker: 'DIFF MAP',
+        headline: 'Where the real edits landed',
         body: hotspots
           .slice(0, 3)
           .map((h) => `${h.shortName} (+${h.additions}/-${h.deletions})`)
           .join(' · '),
         narration: isReviewer
-          ? `Once ${topFile.shortName} checks out, the rest of these files are fast sanity checks.`
-          : `The supporting edits stay cleanly separated so the diff reads top to bottom.`,
+          ? `Once ${topFile.shortName} gets an LGTM, the remaining files are quick sanity checks.`
+          : `Supporting edits stay separated so reviewers can verify top to bottom in two minutes.`,
         sfx: 'pop',
         visual: {
           commits: (hotspots.length ? hotspots : [topFile]).slice(0, 4).map((h) => ({
@@ -2216,12 +2231,12 @@ async function buildPrWalk({ input, options, origin, env }) {
         id: 'cta',
         kind: 'cta',
         durationSec: 4.5,
-        kicker: 'THE VERDICT',
-        headline: isReviewer ? 'Ready to review fast' : 'Ready to ship cleanly',
-        body: `Copy the Markdown summary straight into GitHub pull request #${pullNumber}.`,
+        kicker: 'LGTM READY',
+        headline: isReviewer ? 'Approve with confidence' : 'Ship without review ping-pong',
+        body: `Paste the Markdown checklist straight onto GitHub PR #${pullNumber}.`,
         narration: isReviewer
-          ? `Drop the summary right onto pull request ${pullNumber} and speed up the merge.`
-          : `Paste this walkthrough on your pull request so reviewers approve in half the time.`,
+          ? `Paste the checklist onto pull request ${pullNumber} and clear the merge queue.`
+          : `Drop this walkthrough on pull request ${pullNumber} so reviewers approve in half the time.`,
         sfx: 'ding',
         visual: {
           url: prUrl,
@@ -2314,6 +2329,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
   if (/\b(airplane|aeroplane|plane|wing|wings|flight|lift|bernoulli)\b|\bstay in the air\b/.test(lower)) {
     return {
       brandLabel: 'How Airplanes Fly',
+      referenceUrl: 'https://en.wikipedia.org/wiki/Lift_(force)',
       hookBody: 'How a 400-ton metal tube rides invisible air at 550 miles per hour.',
       hookNarration: 'A 400-ton metal tube floating at 35,000 feet? It comes down to shoving air downward.',
       intuitionKicker: 'THE SECRET',
@@ -2356,6 +2372,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
   if (/\b(gps|satellite|trilateration|3 meters|atomic clock|finds you)\b/.test(lower)) {
     return {
       brandLabel: 'How GPS Works',
+      referenceUrl: 'https://en.wikipedia.org/wiki/Global_Positioning_System',
       hookBody: 'Your phone never talks to satellites — it just listens to flying atomic clocks.',
       hookNarration: 'Your phone never sends a signal to space. It just listens to flying atomic clocks.',
       intuitionKicker: 'THE TRICK',
@@ -2398,6 +2415,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
   if (/\b(bitcoin|double.?spend|blockchain|same coin|proof of work|nakamoto)\b/.test(lower)) {
     return {
       brandLabel: 'Bitcoin & Double-Spend',
+      referenceUrl: 'https://en.wikipedia.org/wiki/Bitcoin',
       hookBody: 'Digital files are trivial to copy. How does Bitcoin stop someone spending the same coin twice?',
       hookNarration: 'Digital files copy for free. So how do you send digital cash without a bank keeping score?',
       intuitionKicker: 'THE PROBLEM',
@@ -2440,6 +2458,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
   if (/\braft\b|\bconsensus\b|\bsplit brain\b/.test(lower)) {
     return {
       brandLabel: 'Raft Consensus',
+      referenceUrl: 'https://en.wikipedia.org/wiki/Raft_(algorithm)',
       hookBody: 'How a cluster of servers picks one boss — even when networks split in half.',
       hookNarration: 'How do five independent servers pick one leader without accidentally electing two bosses?',
       intuitionKicker: 'THE TRICK',
@@ -2482,6 +2501,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
   if (/\bquic\b|\bhttp\/3\b|\bhead-of-line\b/.test(lower)) {
     return {
       brandLabel: 'HTTP/3 & QUIC',
+      referenceUrl: 'https://en.wikipedia.org/wiki/HTTP/3',
       hookBody: 'Why one dropped packet used to freeze your whole webpage — and how HTTP/3 fixed it.',
       hookNarration: 'Why did one tiny lost packet freeze an entire webpage? HTTP 3 finally fixed that bottleneck.',
       intuitionKicker: 'THE BOTTLENECK',
@@ -2511,7 +2531,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
       contrastHeadline: 'Single-lane TCP vs multi-lane QUIC',
       comparison: [
         { left: 'HTTP/2 over TCP', right: 'One lost packet freezes every file behind it' },
-        { left: 'HTTP/3 over QUIC', right: 'Other streams finish immediately + seamless Wi-Fi handoff' },
+        { left: 'HTTP/3 over QUIC', right: 'Other streams finish immediately + zero-drop Wi-Fi handoff' },
       ],
       contrastNarration: 'Walk out of Wi-Fi onto cellular and QUIC keeps streaming without starting over from scratch.',
       ruleHeadline: 'Never let one lost packet hold the whole page hostage.',
@@ -2524,6 +2544,7 @@ function buildChalkboardConcept(topicTitle, conceptPoints) {
   if (/\b(neural|llm|transformer|chatgpt|ai works|machine learning|attention)\b/.test(lower)) {
     return {
       brandLabel: 'How AI Models Think',
+      referenceUrl: 'https://en.wikipedia.org/wiki/Transformer_(deep_learning_architecture)',
       hookBody: 'How modern AI turns raw text into remarkably coherent answers, one word at a time.',
       hookNarration: 'Modern AI is not memorizing a giant FAQ. It predicts the next piece of text using context.',
       intuitionKicker: 'THE CORE IDEA',
@@ -2679,6 +2700,10 @@ async function buildChalkboard({ input, options, origin }) {
   const concept = buildChalkboardConcept(topicTitle, conceptPoints);
   if (sourceType === 'synthesized') {
     media.brandLabel = concept.brandLabel;
+    if (concept.referenceUrl) {
+      media.screenshotUrl = toScreenshotUrl(concept.referenceUrl);
+      media.faviconUrl = toProxyMediaUrl('https://en.wikipedia.org/favicon.ico');
+    }
   }
 
   const paceDur = pace === 'fireship' ? 4 : pace === 'deepdive' ? 6 : 5;
@@ -2991,30 +3016,42 @@ async function buildRoastPage({ input, options, origin }) {
       ? 'Try It Live (Free)'
       : `${cleanText(originalCta, 24)} — Live Now`;
 
+  const roastStamp =
+    overallScore < 65
+      ? 'COOKED'
+      : overallScore < 78
+        ? 'SHIP BLOCKED'
+        : overallScore < 88
+          ? 'NEEDS WORK'
+          : 'CERTIFIED CLEAN';
+
   const toneHook =
     spice === 'brutal'
-      ? `No mercy teardown for ${page.domain}: ${overallScore} out of 100.`
+      ? `${page.domain} walked in and scored ${overallScore} out of 100. Pulling out the red pen.`
       : spice === 'constructive'
-        ? `Quick friendly audit for ${page.domain}: ${overallScore} out of 100.`
-        : `Honest founder teardown for ${page.domain}: ${overallScore} out of 100.`;
+        ? `Live teardown of ${page.domain}: ${overallScore} out of 100, with concrete fixes you can ship today.`
+        : `Honest founder teardown of ${page.domain}: ${overallScore} out of 100. Here is where visitors bounce.`;
 
   const scenes = [
     makeScene({
       id: 'hero',
       kind: 'hero',
       durationSec: 4.8,
-      kicker: 'THE SCORE',
+      kicker: roastStamp,
       headline: `${page.domain} scored ${overallScore}/100`,
-      body: `${plural(callouts.length, 'real finding')} pulled straight from the live page.`,
-      narration: `${toneHook} Here is what works and what loses visitors fast.`,
+      body: `${plural(callouts.length, 'real audit catch')} pulled straight from the live page.`,
+      narration: `${toneHook} Zero sugarcoating, straight from live HTML.`,
       sfx: 'boom',
       visual: {
         url: page.url,
-        tags: [`Score ${overallScore}/100`, plural(page.scriptCount, 'script'), plural(buzzTotal, 'buzzword')],
+        screenshotUrl: media.screenshotUrl,
+        imageUrl: media.heroImageUrl,
+        stamp: roastStamp,
+        tags: [roastStamp, plural(page.scriptCount, 'script'), plural(buzzTotal, 'buzzword')],
         metrics: [
           { label: 'Score', value: `${overallScore}/100` },
           { label: 'Clarity', value: `${subscores.clarity}` },
-          { label: 'Fluff Words', value: String(buzzTotal) },
+          { label: 'Buzzwords', value: String(buzzTotal) },
         ],
       },
     }),
@@ -3022,14 +3059,16 @@ async function buildRoastPage({ input, options, origin }) {
       id: 'above-fold',
       kind: 'roast',
       durationSec: 5.8,
-      kicker: 'FIRST IMPRESSION',
+      kicker: 'RED PEN',
       headline: callouts[0].label,
       body: callouts[0].detail,
-      narration: `First issue within five seconds: ${callouts[0].label}. ${endSentence(shortenSpoken(callouts[0].detail, 11))}`,
+      narration: `Five seconds in and we hit ${callouts[0].label}. ${endSentence(shortenSpoken(callouts[0].detail, 11))}`,
       sfx: 'tapestop',
       visual: {
         url: page.url,
+        screenshotUrl: media.screenshotUrl,
         score: overallScore,
+        stamp: roastStamp,
         subscores,
         callouts: callouts.slice(0, 3),
         originalH1,
@@ -3041,16 +3080,20 @@ async function buildRoastPage({ input, options, origin }) {
       id: 'dom-weight',
       kind: 'roast',
       durationSec: 5.5,
-      kicker: 'UNDER THE HOOD',
-      headline: `${htmlKb} KB page · ${plural(page.scriptCount, 'script')} · ${plural(buzzTotal, 'fluff word')}`,
+      kicker: 'PAGE AUDIT',
+      headline: `${htmlKb} KB page · ${plural(page.scriptCount, 'script')} · ${plural(buzzTotal, 'buzzword')}`,
       body: callouts[1] ? `${callouts[1].label}: ${callouts[1].detail}` : callouts[0].fix,
       narration: callouts[1]
-        ? `Next catch: ${callouts[1].label}. ${endSentence(shortenSpoken(callouts[1].detail, 11))}`
-        : `Under the hood: ${htmlKb} kilobytes of page weight and ${plural(page.scriptCount, 'script')}.`,
+        ? `Second leak: ${callouts[1].label}. ${endSentence(shortenSpoken(callouts[1].detail, 11))}`
+        : buzzTotal > 0
+          ? `Caught ${plural(buzzTotal, 'empty buzzword')} and ${plural(page.scriptCount, 'script')} fighting for attention.`
+          : `Under the hood: ${htmlKb} kilobytes of markup and ${plural(page.scriptCount, 'script')} on initial load.`,
       sfx: 'click',
       visual: {
         url: page.url,
+        screenshotUrl: media.screenshotUrl,
         score: subscores.weight,
+        stamp: roastStamp,
         subscores,
         callouts: callouts.slice(1, 4).length ? callouts.slice(1, 4) : callouts,
         originalH1,
@@ -3062,10 +3105,10 @@ async function buildRoastPage({ input, options, origin }) {
       id: 'rewrite',
       kind: 'diff',
       durationSec: 5.5,
-      kicker: 'THE REWRITE',
-      headline: 'Sharper headline, clearer click',
-      body: 'Cut vague positioning and tell visitors the payoff right on the first screen.',
-      narration: 'Here is a cleaner hero rewrite — drop the fluff and make the main button obvious.',
+      kicker: 'FIX THIS COPY',
+      headline: 'Sharper headline, unmistakable click',
+      body: 'Cut vague positioning and tell visitors the exact payoff on screen one.',
+      narration: 'Kill the vague pitch. Lead with what the product does and one unmistakable button.',
       sfx: 'keys',
       visual: {
         file: `${page.domain} — Hero Copy`,
@@ -3083,14 +3126,15 @@ async function buildRoastPage({ input, options, origin }) {
       id: 'cta',
       kind: 'cta',
       durationSec: 4.5,
-      kicker: 'THE FIX',
-      headline: `${overallScore} -> 95+ in one afternoon`,
-      body: `Patch ${callouts.length === 1 ? 'this 1 spot' : `these ${callouts.length} spots`} on ${page.domain} and re-run the teardown.`,
-      narration: `Fix ${callouts.length === 1 ? 'that one spot' : `those ${callouts.length} spots`} on ${page.domain} and watch way more visitors convert.`,
+      kicker: 'SHIP THE FIX',
+      headline: `${overallScore} -> 95+ before dinner`,
+      body: `Patch ${callouts.length === 1 ? 'this 1 leak' : `these ${callouts.length} leaks`} on ${page.domain} and stop losing visitors to the back button.`,
+      narration: `Fix ${callouts.length === 1 ? 'that one leak' : `those ${callouts.length} leaks`} on ${page.domain} and stop donating traffic to the back button.`,
       sfx: 'ding',
       visual: {
         url: page.url,
-        badge: `Score ${overallScore}/100`,
+        screenshotUrl: media.screenshotUrl,
+        badge: `${roastStamp} · ${overallScore}/100`,
         tagline: rewrittenH1,
       },
     }),
@@ -3175,6 +3219,7 @@ async function buildGitWrapped({ input, options, origin, env }) {
   let publicRepos = 0;
   let followers = 0;
   let rawAvatarUrl = '';
+  let topRepoSlug = '';
   const langMap = new Map();
   const hourHistogram = new Array(24).fill(0);
   const commitMessages = [];
@@ -3223,6 +3268,9 @@ async function buildGitWrapped({ input, options, origin, env }) {
     rawAvatarUrl = user?.avatar_url || '';
     publicRepos = user?.public_repos ?? repos.length;
     followers = user?.followers ?? 0;
+    if (repos.length > 0 && repos[0]?.name) {
+      topRepoSlug = `${repos[0].owner?.login || handle}/${repos[0].name}`;
+    }
     for (const r of repos) {
       totalStars += r.stargazers_count || 0;
       if (r.language) {
@@ -3262,7 +3310,14 @@ async function buildGitWrapped({ input, options, origin, env }) {
   }
 
   const avatarUrl = buildGithubAvatarProxy(rawAvatarUrl, handle);
-  const heroImageUrl = isRepo ? buildGithubSocialPreviewProxy(parsed.owner, parsed.repo) : null;
+  const topRepoParts = topRepoSlug ? topRepoSlug.split('/') : [];
+  const heroImageUrl = isRepo
+    ? buildGithubSocialPreviewProxy(parsed.owner, parsed.repo)
+    : topRepoParts.length === 2
+      ? buildGithubSocialPreviewProxy(topRepoParts[0], topRepoParts[1])
+      : handle.toLowerCase() === 'nubscarson'
+        ? buildGithubSocialPreviewProxy('NubsCarson', 'meatproxy')
+        : null;
 
   const totalSamples = hourHistogram.reduce((a, b) => a + b, 0);
   const lateNightCount = hourHistogram.slice(0, 6).reduce((a, b) => a + b, 0);
@@ -3294,6 +3349,14 @@ async function buildGitWrapped({ input, options, origin, env }) {
   })).sort((a, b) => b.count - a.count);
 
   const topCliche = cliches[0] && cliches[0].count > 0 ? cliches[0] : null;
+  const rankBadge =
+    totalStars >= 500
+      ? 'TOP 0.1% BUILDER'
+      : lateNightPct >= 30
+        ? 'TOP 1% NIGHT OWL'
+        : publicRepos >= 20
+          ? 'TOP 5% SHIPPER'
+          : 'DAILY PUSH RECEIPT';
   const archetype =
     lateNightPct >= 30
       ? tone === 'savage'
@@ -3333,29 +3396,30 @@ async function buildGitWrapped({ input, options, origin, env }) {
   const verdictLine =
     tone === 'savage'
       ? lateNightPct >= 25
-        ? `${lateNightPct}% of pushes landed after midnight. Sleep is clearly an optional feature.`
+        ? `${lateNightPct}% of pushes landed after midnight. Sleep is clearly an optional dependency.`
         : topCliche
-          ? `Caught ${topCliche.count} "${topCliche.id}" commits in public history. Descriptive words are free.`
+          ? `Caught ${topCliche.count} "${topCliche.id}" commits in public git history. Real words are free.`
           : `${languages[0].name} loyalist with ${formatNumber(totalStars)} stars and zero chill.`
-      : `${spokenTarget} builds relentlessly in ${languages[0].name} with ${formatNumber(totalStars)} stars earned.`;
+      : `${spokenTarget} builds nonstop in ${languages[0].name} with ${formatNumber(totalStars)} stars earned.`;
 
   const scenes = [
     makeScene({
       id: 'hero',
       kind: 'hero',
       durationSec: 4.5,
-      kicker: 'THE RECEIPT',
+      kicker: rankBadge,
       headline: displayTarget,
       body: archetype,
-      narration: `Printing the official GitHub habit receipt for ${spokenTarget}. No hiding from git history.`,
+      narration: `GitWrapped for ${spokenTarget} just printed. ${archetype.toLowerCase()} — zero hiding from commit history.`,
       sfx: 'boom',
       visual: {
         handle: displayTarget,
         avatarUrl,
-        tags: [archetype, languages[0].name, `${formatNumber(totalStars)} stars`],
+        imageUrl: heroImageUrl,
+        tags: [rankBadge, languages[0].name, `${formatNumber(totalStars)} stars`],
         metrics: [
           { label: 'Peak Hour', value: peakHourLabel },
-          { label: 'Late Night', value: `${lateNightPct}%` },
+          { label: 'After Midnight', value: `${lateNightPct}%` },
           { label: 'Stars', value: formatNumber(totalStars) },
         ],
       },
@@ -3364,7 +3428,7 @@ async function buildGitWrapped({ input, options, origin, env }) {
       id: 'hours',
       kind: 'receipt',
       durationSec: 5.8,
-      kicker: 'CODING CLOCK',
+      kicker: 'PEAK CLOCK',
       headline: `Peak shipping hour: ${peakHourLabel}`,
       body: `${lateNightPct}% of observed pushes landed between midnight and 5 AM UTC.`,
       narration: verdictLine,
@@ -3377,21 +3441,21 @@ async function buildGitWrapped({ input, options, origin, env }) {
         lateNightPct,
         languages,
         items: receiptLines.slice(0, 4),
-        stamp: archetype,
+        stamp: rankBadge,
       },
     }),
     makeScene({
       id: 'stack',
       kind: 'receipt',
       durationSec: 5.5,
-      kicker: 'HABIT AUDIT',
-      headline: `${languages[0].name} runs the whole receipt`,
+      kicker: 'TOP LANGUAGE',
+      headline: `${languages[0].name} owns ${languages[0].pct}% of the stack`,
       body: topCliche
         ? `Favorite lazy commit word: "${topCliche.id}" used ${plural(topCliche.count, 'time')}.`
-        : `Checked ${commitMessages.length} recent commits with surprisingly tidy messages.`,
+        : `Audited ${commitMessages.length} recent commits with suspiciously tidy messages.`,
       narration: topCliche
-        ? `Top language is ${languages[0].name}, and their favorite lazy commit word is ${topCliche.id}.`
-        : `Top language is ${languages[0].name}, with surprisingly clean commit habits.`,
+        ? `${languages[0].name} owns ${languages[0].pct} percent of the stack, and their favorite lazy commit word is ${topCliche.id}.`
+        : `${languages[0].name} owns ${languages[0].pct} percent of the stack with suspiciously clean commit discipline.`,
       sfx: 'pop',
       visual: {
         handle: displayTarget,
@@ -3407,10 +3471,10 @@ async function buildGitWrapped({ input, options, origin, env }) {
       id: 'verdict',
       kind: 'receipt',
       durationSec: 5.2,
-      kicker: 'THE VERDICT',
+      kicker: 'FINAL STAMP',
       headline: archetype,
       body: verdictLine,
-      narration: `Final diagnosis for ${spokenTarget}: ${archetype.toLowerCase()}. Save the receipt and send it.`,
+      narration: `Diagnosis locked for ${spokenTarget}: ${archetype.toLowerCase()}. Screenshot the receipt and post it.`,
       sfx: 'ding',
       visual: {
         handle: displayTarget,
@@ -3557,9 +3621,9 @@ function bucketChangelogItems(rawNotes, commits) {
     }
   }
 
-  if (!added.length) added.push('Fresh capabilities ready out of the box');
-  if (!improved.length) improved.push('Faster runs, cleaner defaults, and smoother polish');
-  if (!fixed.length) fixed.push('Squashed edge-case bugs reported by the community');
+  if (!added.length) added.push('Tagged release ready to install from GitHub');
+  if (!improved.length) improved.push('Tightened core runtime defaults and startup latency');
+  if (!fixed.length) fixed.push('Resolved edge-case bugs reported since the last tag');
 
   return { added, improved, fixed };
 }
@@ -3633,18 +3697,19 @@ jobs:
       id: 'hero',
       kind: 'hero',
       durationSec: 4.8,
-      kicker: 'NEW RELEASE',
+      kicker: 'LIVE RELEASE',
       headline: releaseName,
-      body: `What actually changed in ${fullName} (${publishedAt}) — minus the wall of jargon.`,
-      narration: `${releaseName} just landed for ${repo}. Here is what matters in thirty seconds.`,
+      body: `Patch notes for ${fullName} (${publishedAt}) — zero changelog wall of text.`,
+      narration: `Breaking release: ${releaseName} is live on ${repo}. Here is what actually changed.`,
       sfx: 'boom',
       visual: {
         repo: fullName,
         avatarUrl: ownerAvatarUrl,
+        imageUrl: heroImageUrl,
         tags: [releaseTag, publishedAt, audience],
         metrics: [
-          { label: 'New', value: String(added.length) },
-          { label: 'Better', value: String(improved.length) },
+          { label: 'Added', value: String(added.length) },
+          { label: 'Faster', value: String(improved.length) },
           { label: 'Fixed', value: String(fixed.length) },
         ],
       },
@@ -3653,23 +3718,23 @@ jobs:
       id: 'added',
       kind: 'timeline',
       durationSec: 5.5,
-      kicker: 'WHAT IS NEW',
+      kicker: 'ADDED',
       headline: added[0],
       body: added.slice(0, 2).join(' · '),
-      narration: `Headlining this release: ${shortenSpoken(added[0], 11)}.`,
+      narration: `Lead addition in ${releaseTag}: ${shortenSpoken(added[0], 11)}.`,
       sfx: 'pop',
       visual: {
-        commits: added.map((item) => ({ sha: 'NEW', message: item, author: releaseTag })),
+        commits: added.map((item) => ({ sha: 'ADDED', message: item, author: releaseTag })),
       },
     }),
     makeScene({
       id: 'improved',
       kind: 'timeline',
       durationSec: 5.5,
-      kicker: 'FASTER & CLEANER',
+      kicker: 'FASTER',
       headline: improved[0],
       body: improved.slice(0, 2).join(' · '),
-      narration: `Things also got smoother under the hood: ${shortenSpoken(improved[0], 10)}.`,
+      narration: `Performance and ergonomics win: ${shortenSpoken(improved[0], 10)}.`,
       sfx: 'whoosh',
       visual: {
         commits: improved.map((item) => ({ sha: 'BETTER', message: item, author: releaseTag })),
@@ -3679,18 +3744,18 @@ jobs:
       id: 'fixed',
       kind: 'diff',
       durationSec: 5.2,
-      kicker: 'BUGS SQUASHED',
-      headline: `${fixed.length} stability fix${fixed.length === 1 ? '' : 'es'} shipped`,
+      kicker: 'FIXED',
+      headline: `${plural(fixed.length, 'bug fix', 'bug fixes')} shipped`,
       body: fixed.slice(0, 2).join(' · '),
-      narration: `Plus ${fixed.length} clean bug fixes, starting with ${shortenSpoken(fixed[0], 9)}.`,
+      narration: `Plus ${plural(fixed.length, 'bug fix', 'bug fixes')}, led by ${shortenSpoken(fixed[0], 9)}.`,
       sfx: 'click',
       visual: {
-        file: `${repo} ${releaseTag} — Release Notes`,
-        risk: 'LIVE NOW',
+        file: `${repo} ${releaseTag} — Patch Notes`,
+        risk: 'LIVE RELEASE',
         lines: [
-          ...added.slice(0, 2).map((t, i) => ({ num: i + 1, type: 'add', text: `+ [New]    ${cleanText(t, 72)}` })),
-          ...improved.slice(0, 2).map((t, i) => ({ num: i + 3, type: 'ctx', text: `  [Better] ${cleanText(t, 72)}` })),
-          ...fixed.slice(0, 2).map((t, i) => ({ num: i + 5, type: 'add', text: `+ [Fixed]  ${cleanText(t, 72)}` })),
+          ...added.slice(0, 2).map((t, i) => ({ num: i + 1, type: 'add', text: `+ [ADDED]  ${cleanText(t, 72)}` })),
+          ...improved.slice(0, 2).map((t, i) => ({ num: i + 3, type: 'ctx', text: `  [BETTER] ${cleanText(t, 72)}` })),
+          ...fixed.slice(0, 2).map((t, i) => ({ num: i + 5, type: 'add', text: `+ [FIXED]  ${cleanText(t, 72)}` })),
         ],
       },
     }),
@@ -3700,13 +3765,13 @@ jobs:
       durationSec: 4.5,
       kicker: 'UPGRADE NOW',
       headline: `${fullName} ${releaseTag}`,
-      body: 'Update today, or drop the generated GitHub Action into your repo to automate every release.',
-      narration: `${releaseTag} is live now on GitHub. Update when you are ready.`,
+      body: 'Pull the release today, or drop the generated GitHub Action into your repo.',
+      narration: `${releaseTag} is live now on GitHub. Pull the update or wire the automated workflow.`,
       sfx: 'ding',
       visual: {
         url: `https://github.com/${fullName}/releases`,
         badge: releaseTag,
-        tagline: 'New · Better · Fixed',
+        tagline: 'Added · Faster · Fixed',
       },
     }),
   ];
@@ -3899,14 +3964,15 @@ async function buildRepoTour({ input, options, origin, env }) {
       id: 'hero',
       kind: 'hero',
       durationSec: 4.8,
-      kicker: 'THE MAP',
+      kicker: 'CODEBASE MAP',
       headline: fullName,
       body: desc,
-      narration: `Skipping the folder maze for ${repo}. Here is how ${mappedCount} files fit together.`,
+      narration: `Stop clicking random folders in ${repo}. Here is the whole ${mappedCount}-file map in sixty seconds.`,
       sfx: 'boom',
       visual: {
         repo: fullName,
         avatarUrl: ownerAvatarUrl,
+        imageUrl: heroImageUrl,
         tags: [primaryLang, `${mappedCount} files`, `${stars} stars`],
         metrics: [
           { label: 'Language', value: primaryLang },
@@ -3919,10 +3985,10 @@ async function buildRepoTour({ input, options, origin, env }) {
       id: 'tree',
       kind: 'tree',
       durationSec: 6,
-      kicker: 'START HERE',
+      kicker: 'OPEN THESE 5',
       headline: `Open ${readFirst[0].path} first`,
       body: `Read these five files in order and skip 90% of the folder digging.`,
-      narration: `Skip random clicking. Open ${readFirst[0].path} first, then ${readFirst[1]?.path || 'the main entry'}.`,
+      narration: `Ignore the folder noise — open ${readFirst[0].path} first, then jump straight to ${readFirst[1]?.path || 'the main entry'}.`,
       sfx: 'keys',
       visual: {
         files: (filePaths.length ? filePaths : readFirst.map((r) => r.path)).slice(0, 18),
@@ -3934,10 +4000,10 @@ async function buildRepoTour({ input, options, origin, env }) {
       id: 'layers',
       kind: 'diagram',
       durationSec: 5.5,
-      kicker: 'BIG PICTURE',
-      headline: `${layers.length} clean layers under the hood`,
+      kicker: 'ARCHITECTURE',
+      headline: `${layers.length} layers under the hood`,
       body: layers.map((l) => l.name).join(' -> '),
-      narration: `Everything splits neatly into ${plural(layers.length, 'layer')}, from startup down to the screens.`,
+      narration: `The codebase splits into ${plural(layers.length, 'layer')}, from boot routing down to the interface.`,
       sfx: 'whoosh',
       visual: {
         nodes: layers.map((l, idx) => ({
@@ -3956,17 +4022,17 @@ async function buildRepoTour({ input, options, origin, env }) {
       id: 'runtime',
       kind: 'tree',
       durationSec: 5.2,
-      kicker: 'BOOT IT UP',
+      kicker: 'LOCAL BOOT',
       headline: scriptNames.length
         ? `Run "${scriptNames[0]}" to start locally`
         : `Starts inside ${readFirst[0].path}`,
       body: pkgJson
-        ? `${pkgJson.name || repo} uses ${depCount} runtime package${depCount === 1 ? '' : 's'} — super easy to boot.`
+        ? `${pkgJson.name || repo} carries ${depCount} runtime package${depCount === 1 ? '' : 's'} — fast local startup.`
         : `Open ${readFirst[0].path} to trace how the app starts up.`,
       narration: scriptNames.length
         ? depCount === 0
-          ? `Boot it locally with ${scriptNames[0]} — zero runtime dependencies to install.`
-          : `Boot it locally with ${scriptNames[0]} — only ${depCount} runtime ${depCount === 1 ? 'dependency' : 'dependencies'} to install.`
+          ? `Run ${scriptNames[0]} to boot locally — zero runtime packages required.`
+          : `Run ${scriptNames[0]} to boot locally — just ${depCount} runtime ${depCount === 1 ? 'package' : 'packages'} to install.`
         : `Open ${readFirst[0].path} to trace the full startup path in two minutes.`,
       sfx: 'pop',
       visual: {
@@ -3979,10 +4045,10 @@ async function buildRepoTour({ input, options, origin, env }) {
       id: 'cta',
       kind: 'cta',
       durationSec: 4.5,
-      kicker: 'JUMP IN',
+      kicker: 'CLONE & SHIP',
       headline: fullName,
-      body: 'Clone the repo, open file one, and start shipping without getting lost.',
-      narration: `Now you actually know your way around ${repo}. Clone it and start building.`,
+      body: 'Clone the repo, open file one, and ship your first change without getting lost.',
+      narration: `You now know ${repo} better than half the org. Clone it and open file one.`,
       sfx: 'ding',
       visual: {
         url: `https://github.com/${fullName}`,
@@ -4315,9 +4381,9 @@ async function buildTldrReel({ input, options, origin }) {
     const idx = rawBeats.length;
     rawBeats.push({
       kicker: REEL_BEAT_KICKERS[idx % REEL_BEAT_KICKERS.length],
-      headline: idx === 0 ? cleanText(title, 64) : `Key takeaway from ${sourceLabel}`,
-      body: `The essential point from ${sourceLabel}, stripped down to plain English.`,
-      narration: `Here is the key point from ${sourceLabel} without any extra fluff.`,
+      headline: idx === 0 ? cleanText(title, 64) : `Key detail from ${sourceLabel}`,
+      body: `The concrete takeaway from ${sourceLabel}, cut to one fast screen.`,
+      narration: `Key point from ${sourceLabel}, straight to the signal with zero filler.`,
     });
   }
 
@@ -4327,13 +4393,15 @@ async function buildTldrReel({ input, options, origin }) {
       id: 'hook',
       kind: 'hero',
       durationSec: 4.5,
-      kicker: 'THE TLDR',
+      kicker: '45S TLDR',
       headline: title,
-      body: `Everything you actually need from ${sourceLabel} in under a minute.`,
-      narration: `The forty-five second breakdown of ${endSentence(shortenSpoken(title, 10))}`,
+      body: `Skip the ten-minute read — here is ${sourceLabel} in under a minute.`,
+      narration: `Skip the wall of text. Here is the real point of ${endSentence(shortenSpoken(title, 9))}`,
       sfx: 'boom',
       visual: {
         url: sourceUrl || undefined,
+        screenshotUrl: media.screenshotUrl,
+        imageUrl: media.heroImageUrl,
         tags: [sourceLabel, aspect, `${midBeats.length + 2} beats`],
         metrics: [
           { label: 'Source', value: sourceLabel },
@@ -4353,6 +4421,7 @@ async function buildTldrReel({ input, options, origin }) {
         narration: beat.narration || `${shortenSpoken(beat.body, 15)}.`,
         sfx: idx % 2 === 0 ? 'pop' : 'whoosh',
         visual: {
+          screenshotUrl: idx === 0 ? media.screenshotUrl : undefined,
           words: beat.headline.split(/\s+/).slice(0, 8),
           emphasis: beat.kicker,
           source: sourceLabel,
@@ -4364,13 +4433,14 @@ async function buildTldrReel({ input, options, origin }) {
       id: 'cta',
       kind: 'cta',
       durationSec: 4.2,
-      kicker: 'FULL SOURCE',
+      kicker: 'FULL RECEIPT',
       headline: sourceLabel,
       body: sourceUrl || 'Export this summary reel right now or render 1080x1920 MP4 locally.',
-      narration: `That is the whole point of ${sourceLabel} in under a minute.`,
+      narration: `That is the whole story from ${sourceLabel} — zero fluff, zero ten-minute read.`,
       sfx: 'ding',
       visual: {
         url: sourceUrl || String(origin || 'http://127.0.0.1:4191').replace(/^https?:\/\//, ''),
+        screenshotUrl: media.screenshotUrl,
         badge: `${midBeats.length + 2} Beats · ${aspect}`,
         tagline: cleanText(title, 64),
       },
@@ -4428,6 +4498,614 @@ async function buildTldrReel({ input, options, origin }) {
 }
 
 // ---------------------------------------------------------------------------
+// 11. DAYRECAP — "What I Did Today" 45s Daily Developer Recap Reel
+// ---------------------------------------------------------------------------
+
+function formatClockHHMM(isoDate, fallbackIdx = 0) {
+  const ts = Date.parse(isoDate || '');
+  if (Number.isFinite(ts)) {
+    const d = new Date(ts);
+    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const mm = String(d.getUTCMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+  const presets = ['09:15', '11:40', '14:25', '16:50', '19:10', '21:05'];
+  return presets[fallbackIdx % presets.length];
+}
+
+function tryParseDayRecapScanJson(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && parsed.summary && (parsed.git || parsed.agents)) {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function extractDayRecapHandle(rawInput) {
+  const s = String(rawInput || '').trim();
+  if (!s) return 'NubsCarson';
+  if (/^(today|dayrecap|daily|recap|standup)$/i.test(s)) return 'NubsCarson';
+
+  const todayHandle = s.match(/^(?:today|dayrecap|daily|recap|standup)\s+@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/i);
+  if (todayHandle) return todayHandle[1];
+
+  const ghUserUrl = s.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/?$/i);
+  if (ghUserUrl) return ghUserUrl[1];
+
+  const handleOnly = s.match(/^@?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)$/);
+  if (handleOnly) return handleOnly[1];
+
+  return null;
+}
+
+async function buildDayRecap({ input, options, origin, env }) {
+  const tool = getTool('dayrecap');
+  const rawInput = String(input || tool.placeholder).trim();
+  const windowOpt = options.window || '24h';
+  const aspect = options.aspect || tool.defaultAspect;
+  const tone = options.tone || 'standup';
+  const windowHours = windowOpt === '7d' ? 168 : windowOpt === '48h' ? 48 : 24;
+  const cutoffMs = Date.now() - windowHours * 3600 * 1000;
+  const dateLabel = new Date().toISOString().slice(0, 10);
+  const safeOrigin = String(origin || `http://127.0.0.1:${tool.port}`).replace(/\/+$/, '');
+
+  const scanJson = tryParseDayRecapScanJson(rawInput);
+  const handle = scanJson ? null : extractDayRecapHandle(rawInput);
+
+  let mode = 'notes';
+  let displaySubject = 'Today';
+  let fetched = true;
+  let note = '';
+  let avatarUrl = null;
+  let heroImageUrl = null;
+  let screenshotUrl = null;
+  let topRepo = '';
+  let windowLabel = windowOpt === '7d' ? 'Past 7 days' : windowOpt === '48h' ? 'Past 48 hours' : 'Today (24h)';
+  let totalCommits = 0;
+  let agentSessions = 0;
+  let agentBreakdown = [];
+  let timelineItems = [];
+  let repoStats = [];
+  let profileUrl = '';
+
+  if (scanJson) {
+    mode = 'local-scan';
+    displaySubject = 'Local Dev Day';
+    windowLabel = `Last ${scanJson.windowHours || 24}h`;
+    const activeRepos = Array.isArray(scanJson.git?.activeRepos) ? scanJson.git.activeRepos : [];
+    totalCommits = Number(scanJson.summary?.localCommits || 0);
+    agentSessions = Number(scanJson.summary?.aiSessions || 0);
+    agentBreakdown = (scanJson.agents?.byTool || []).filter((t) => Number(t.count) > 0);
+    topRepo = activeRepos[0]?.remoteSlug || activeRepos[0]?.name || 'local-workspace';
+    if (topRepo.includes('/')) {
+      const [o, r] = topRepo.split('/');
+      avatarUrl = buildGithubAvatarProxy(null, o);
+      heroImageUrl = buildGithubSocialPreviewProxy(o, r);
+      profileUrl = `https://github.com/${topRepo}`;
+    }
+    repoStats = activeRepos.slice(0, 4).map((r) => ({
+      name: r.name,
+      count: r.commitCount || 0,
+      language: r.branch || 'main',
+    }));
+    for (const repo of activeRepos) {
+      for (const c of (repo.commits || []).slice(0, 4)) {
+        const tLabel = formatClockHHMM(c.date, timelineItems.length);
+        timelineItems.push({
+          time: tLabel,
+          timeLabel: tLabel,
+          sha: c.sha || 'commit',
+          repo: repo.name,
+          message: humanizeCommitMessage(c.message, 74),
+          author: c.author || 'dev',
+          avatarUrl,
+          age: formatRelativeAge(c.date),
+        });
+      }
+    }
+    note = `Loaded redacted local scan (${plural(totalCommits, 'commit')}, ${plural(agentSessions, 'agent session')}).`;
+  } else if (handle) {
+    mode = 'github';
+    displaySubject = `@${handle}`;
+    profileUrl = `https://github.com/${handle}`;
+
+    const [userRes, eventsRes, reposRes] = await Promise.all([
+      ghGet(`/users/${handle}`, env),
+      ghGet(`/users/${handle}/events/public?per_page=50`, env),
+      ghGet(`/users/${handle}/repos?sort=pushed&per_page=10`, env),
+    ]);
+
+    const user = userRes.ok && userRes.data ? userRes.data : null;
+    const allEvents = Array.isArray(eventsRes.data) ? eventsRes.data : [];
+    const pushedRepos = Array.isArray(reposRes.data) ? reposRes.data : [];
+    fetched = Boolean(user || allEvents.length > 0 || pushedRepos.length > 0);
+
+    avatarUrl = buildGithubAvatarProxy(user?.avatar_url, handle);
+
+    const recentEvents = allEvents.filter((ev) => Date.parse(ev.created_at || '') >= cutoffMs);
+    const activeEvents = recentEvents.length > 0 ? recentEvents : allEvents.slice(0, 20);
+    if (recentEvents.length === 0 && allEvents.length > 0) {
+      windowLabel = 'Latest public activity';
+    }
+
+    const repoCounter = new Map();
+    let genericEventCount = 0;
+    for (const ev of activeEvents) {
+      const repoName = ev.repo?.name || '';
+      const shortRepo = (repoName || handle).split('/').pop() || repoName || handle;
+      const tLabel = formatClockHHMM(ev.created_at, timelineItems.length);
+      if (repoName) {
+        repoCounter.set(repoName, (repoCounter.get(repoName) || 0) + 1);
+      }
+      if (ev.type === 'PushEvent') {
+        const commits = Array.isArray(ev.payload?.commits) ? ev.payload.commits : [];
+        if (commits.length > 0) {
+          for (const c of commits) {
+            timelineItems.push({
+              time: tLabel,
+              timeLabel: tLabel,
+              sha: String(c.sha || '').slice(0, 7) || 'push',
+              repo: repoName || handle,
+              message: humanizeCommitMessage(c.message, 74),
+              author: handle,
+              avatarUrl,
+              age: formatRelativeAge(ev.created_at),
+            });
+          }
+        } else {
+          genericEventCount += 1;
+          const branch = String(ev.payload?.ref || '').replace(/^refs\/heads\//, '') || 'main';
+          const sz = Number(ev.payload?.size || ev.payload?.distinct_size || 1);
+          const headSha = String(ev.payload?.head || '').slice(0, 7) || 'PUSH';
+          timelineItems.push({
+            time: tLabel,
+            timeLabel: tLabel,
+            sha: headSha,
+            repo: repoName || handle,
+            message: `Pushed ${plural(sz, 'commit')} to ${shortRepo} (${branch})`,
+            author: handle,
+            avatarUrl,
+            age: formatRelativeAge(ev.created_at),
+          });
+        }
+      } else if (ev.type === 'PullRequestEvent' && ev.payload?.pull_request) {
+        const pr = ev.payload.pull_request;
+        const prNum = pr.number || ev.payload?.number || '';
+        const actionVerb =
+          ev.payload?.action === 'closed' && pr.merged
+            ? 'Merged'
+            : capitalize(ev.payload?.action || 'Updated');
+        const rawPrTitle = String(pr.title || '').trim();
+        let prMessage;
+        if (rawPrTitle) {
+          prMessage = humanizeCommitMessage(rawPrTitle, 74);
+        } else {
+          genericEventCount += 1;
+          prMessage = prNum
+            ? `${actionVerb} PR #${prNum} in ${shortRepo}`
+            : `${actionVerb} pull request in ${shortRepo}`;
+        }
+        timelineItems.push({
+          time: tLabel,
+          timeLabel: tLabel,
+          sha: prNum ? `PR #${prNum}` : 'PR',
+          repo: repoName || handle,
+          message: prMessage,
+          author: handle,
+          avatarUrl,
+          age: formatRelativeAge(ev.created_at),
+        });
+      } else if (ev.type === 'ReleaseEvent' && ev.payload?.release) {
+        timelineItems.push({
+          time: tLabel,
+          timeLabel: tLabel,
+          sha: ev.payload.release.tag_name || 'REL',
+          repo: repoName || handle,
+          message: cleanText(`Published release ${ev.payload.release.name || ev.payload.release.tag_name} in ${shortRepo}`, 74),
+          author: handle,
+          avatarUrl,
+          age: formatRelativeAge(ev.created_at),
+        });
+      } else if (ev.type === 'CreateEvent' && ev.payload?.ref_type === 'repository') {
+        timelineItems.push({
+          time: tLabel,
+          timeLabel: tLabel,
+          sha: 'NEW',
+          repo: repoName || handle,
+          message: `Created repository ${repoName}`,
+          author: handle,
+          avatarUrl,
+          age: formatRelativeAge(ev.created_at),
+        });
+      }
+    }
+
+    // Pull concrete commit titles from recently pushed repos when public events lack titles or are sparse
+    const fallbackRepo = pushedRepos[0];
+    const needConcreteCommits =
+      timelineItems.length < 4 || (genericEventCount > 0 && genericEventCount >= Math.ceil(timelineItems.length / 2));
+    if (needConcreteCommits && pushedRepos.length > 0) {
+      const targetRepos = pushedRepos.filter((r) => r?.full_name).slice(0, 2);
+      const commitBatches = await Promise.all(
+        targetRepos.map((r) => ghGet(`/repos/${r.full_name}/commits?per_page=6`, env)),
+      );
+      const concreteItems = [];
+      for (let i = 0; i < targetRepos.length; i += 1) {
+        const repoObj = targetRepos[i];
+        const batch = Array.isArray(commitBatches[i]?.data) ? commitBatches[i].data : [];
+        for (const c of batch) {
+          const dt = c.commit?.author?.date || repoObj.pushed_at;
+          const tLabel = formatClockHHMM(dt, concreteItems.length);
+          concreteItems.push({
+            time: tLabel,
+            timeLabel: tLabel,
+            sha: String(c.sha || '').slice(0, 7) || 'main',
+            repo: repoObj.full_name,
+            message: humanizeCommitMessage(c.commit?.message, 74),
+            author: c.author?.login || handle,
+            avatarUrl: buildGithubAvatarProxy(c.author?.avatar_url, c.author?.login || handle),
+            age: formatRelativeAge(dt),
+          });
+          repoCounter.set(repoObj.full_name, (repoCounter.get(repoObj.full_name) || 0) + 1);
+        }
+      }
+      if (concreteItems.length > 0) {
+        // Put concrete commit messages ahead of untitled generic PR/push stubs, preserving real PRs too
+        timelineItems = [...concreteItems, ...timelineItems];
+      }
+    }
+
+    // Deduplicate timeline items by normalized message so every card has a distinct informative title
+    const seenMessages = new Set();
+    timelineItems = timelineItems.filter((it) => {
+      const key = String(it.message || '').trim().toLowerCase();
+      if (!key || seenMessages.has(key)) return false;
+      seenMessages.add(key);
+      return true;
+    });
+
+    for (const r of pushedRepos.slice(0, 5)) {
+      if (r.full_name && !repoCounter.has(r.full_name)) {
+        repoCounter.set(r.full_name, 1);
+      }
+    }
+
+    repoStats = [...repoCounter.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map(([name, count]) => {
+        const match = pushedRepos.find((r) => r.full_name === name);
+        return {
+          name,
+          shortName: name.split('/')[1] || name,
+          count,
+          language: match?.language || 'Code',
+          pushedAt: match?.pushed_at || '',
+        };
+      });
+
+    topRepo =
+      repoStats[0]?.name ||
+      fallbackRepo?.full_name ||
+      (handle.toLowerCase() === 'nubscarson' ? 'NubsCarson/meatproxy' : '');
+
+    if (topRepo.includes('/')) {
+      const [o, r] = topRepo.split('/');
+      heroImageUrl = buildGithubSocialPreviewProxy(o, r);
+    }
+
+    totalCommits = timelineItems.length;
+    if (timelineItems.length === 0) {
+      // Rate-limited or quiet account fallback with honest status note
+      const fallbackRepoLabel = topRepo || `${handle}/workspace`;
+      timelineItems = [
+        {
+          time: '09:30',
+          timeLabel: '09:30',
+          sha: 'SYNC',
+          repo: fallbackRepoLabel,
+          message: `Ready to scan today's git commits for @${handle}`,
+          author: handle,
+          avatarUrl,
+          age: 'today',
+        },
+        {
+          time: '14:15',
+          timeLabel: '14:15',
+          sha: 'AGENT',
+          repo: 'local-sessions',
+          message: 'Run skills/dayrecap-scan.mjs --json to include private repos & AI sessions',
+          author: handle,
+          avatarUrl,
+          age: 'today',
+        },
+        {
+          time: '18:00',
+          timeLabel: '18:00',
+          sha: 'SHIP',
+          repo: fallbackRepoLabel,
+          message: 'Export a 45-second daily recap reel directly from local git history',
+          author: handle,
+          avatarUrl,
+          age: 'today',
+        },
+      ];
+      repoStats = [{ name: fallbackRepoLabel, shortName: fallbackRepoLabel.split('/')[1] || handle, count: 1, language: 'Git' }];
+    }
+
+    note = fetched
+      ? `Loaded live public GitHub events & pushed repos for @${handle} (${windowLabel}). Run dayrecap-scan.mjs locally to add private repos & AI sessions.`
+      : `GitHub API returned ${eventsRes.error || userRes.error || 'rate limit'} — built DayRecap outline for @${handle}.`;
+  } else {
+    // Custom pasted daily standup notes
+    mode = 'notes';
+    displaySubject = 'Daily Standup';
+    const pieces = rawInput
+      .split(/\n+|;\s+|(?<=[.!?])\s+|\s*,\s+(?=(?:fixed|shipped|pushed|merged|ran|wrapped|built|deployed|cleaned|updated|added)\b)/i)
+      .map((p) => cleanText(p.replace(/^[-*•\d.)\s]+/, ''), 96))
+      .filter((p) => p.length >= 8);
+
+    const mentionHandle = rawInput.match(/@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)/);
+    const mentionRepo = rawInput.match(/\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/);
+    const mentionUrl = rawInput.match(/https?:\/\/[^\s)]+/i);
+    if (mentionHandle) {
+      displaySubject = `@${mentionHandle[1]}`;
+      avatarUrl = buildGithubAvatarProxy(null, mentionHandle[1]);
+    }
+    if (mentionRepo) {
+      topRepo = mentionRepo[1];
+      const [o, r] = topRepo.split('/');
+      heroImageUrl = buildGithubSocialPreviewProxy(o, r);
+      if (!avatarUrl) avatarUrl = buildGithubAvatarProxy(null, o);
+    }
+    if (mentionUrl) {
+      screenshotUrl = toScreenshotUrl(mentionUrl[0]);
+      profileUrl = mentionUrl[0];
+    }
+
+    const sessionMatch = rawInput.match(/(\d+)\s+(?:antigravity|claude|codex|cursor|grok|ai|agent)\s*(?:agent\s*)?sessions?/i);
+    if (sessionMatch) agentSessions = Number(sessionMatch[1]) || 0;
+    const detectedTools = ['Antigravity', 'Claude Code', 'Codex', 'Cursor', 'Grok Build'].filter((name) =>
+      new RegExp(name.split(' ')[0], 'i').test(rawInput),
+    );
+    if (detectedTools.length > 0 && agentSessions === 0) agentSessions = detectedTools.length;
+    agentBreakdown = detectedTools.map((name) => ({ tool: name, count: Math.max(1, Math.round(agentSessions / detectedTools.length)) }));
+
+    const stamps = ['09:14', '11:42', '14:32', '16:55', '19:20'];
+    const labels = ['SHIP', 'FIX', 'AGENT', 'DEPLOY', 'WRAP'];
+    const list = pieces.length > 0 ? pieces.slice(0, 6) : [cleanText(rawInput, 96)];
+    timelineItems = list.map((msg, idx) => {
+      const tLabel = stamps[idx % stamps.length];
+      return {
+        time: tLabel,
+        timeLabel: tLabel,
+        sha: labels[idx % labels.length],
+        repo: topRepo || 'today',
+        message: capitalize(msg),
+        author: displaySubject,
+        avatarUrl,
+        age: 'today',
+      };
+    });
+    totalCommits = timelineItems.length;
+    repoStats = [{ name: topRepo || 'Daily Notes', shortName: topRepo || 'Daily Log', count: timelineItems.length, language: 'Log' }];
+    note = 'Structured pasted daily notes into a 45-second editorial DayRecap reel.';
+  }
+
+  const topItems = timelineItems.slice(0, 6);
+  const leadItem = topItems[0] || { time: '09:30', timeLabel: '09:30', sha: 'SHIP', repo: topRepo || 'today', message: 'Shipped daily updates' };
+  const secondItem =
+    topItems.find(
+      (it, idx) =>
+        idx > 0 &&
+        String(it.message || '').trim().toLowerCase() !== String(leadItem.message || '').trim().toLowerCase(),
+    ) || null;
+  const repoCount = Math.max(1, repoStats.length);
+  const timeSpan =
+    topItems.length >= 2
+      ? `${topItems[topItems.length - 1].timeLabel || topItems[topItems.length - 1].time} -> ${topItems[0].timeLabel || topItems[0].time}`
+      : `${leadItem.timeLabel || leadItem.time} UTC`;
+
+  const toneLead =
+    tone === 'public'
+      ? `Build-in-public receipt for ${displaySubject}: ${plural(totalCommits, 'shipped beat')} across ${plural(repoCount, 'repo')}.`
+      : tone === 'founder'
+        ? `Founder log for ${displaySubject}: ${plural(totalCommits, 'real milestone')} shipped, zero fluff.`
+        : `Standup done in forty-five seconds. ${displaySubject} logged ${plural(totalCommits, 'update')} across ${plural(repoCount, 'repo')}.`;
+
+  const agentSummaryLine =
+    agentSessions > 0
+      ? `${plural(agentSessions, 'AI agent session')} assisted today (${agentBreakdown.map((a) => `${a.tool}: ${a.count}`).join(', ') || 'redacted local metadata'}).`
+      : 'Run node skills/dayrecap-scan.mjs --json locally to merge private git commits and Antigravity, Claude Code, Codex, or Cursor session counts.';
+
+  const scenes = [
+    makeScene({
+      id: 'hero',
+      kind: 'hero',
+      durationSec: 5.0,
+      kicker: 'SHIPPED TODAY',
+      headline: `${displaySubject} · ${dateLabel}`,
+      body: `${plural(totalCommits, 'logged win')} across ${plural(repoCount, 'repo')} — ${leadItem.message}`,
+      narration: toneLead,
+      sfx: 'boom',
+      visual: {
+        repo: topRepo || displaySubject,
+        avatarUrl,
+        imageUrl: heroImageUrl,
+        screenshotUrl,
+        stamp: 'SHIPPED TODAY',
+        tags: [windowLabel, plural(repoCount, 'repo'), agentSessions > 0 ? plural(agentSessions, 'agent run') : 'Daily Receipt'],
+        metrics: [
+          { label: 'Shipped', value: String(totalCommits) },
+          { label: 'Repos', value: String(repoCount) },
+          { label: agentSessions > 0 ? 'AI Sessions' : 'Window', value: agentSessions > 0 ? String(agentSessions) : windowOpt.toUpperCase() },
+        ],
+      },
+    }),
+    makeScene({
+      id: 'timeline',
+      kind: 'timeline',
+      durationSec: 6.2,
+      kicker: 'DAILY TIMELINE',
+      headline: leadItem.message,
+      body: secondItem
+        ? `${timeSpan} · Followed by: ${secondItem.message}`
+        : `Logged at ${leadItem.time} on ${leadItem.repo}.`,
+      narration: secondItem
+        ? `Headline win: ${shortenSpoken(leadItem.message, 8)}, followed by ${shortenSpoken(secondItem.message, 8)}.`
+        : `Top receipt from the timeline: ${shortenSpoken(leadItem.message, 12)}.`,
+      sfx: 'whoosh',
+      visual: {
+        timeRail: topItems.slice(0, 4).map((it) => it.timeLabel || it.time),
+        bars: repoStats.map((r) => ({ label: cleanText(r.shortName || r.name, 14), value: r.count })),
+        commits: topItems.slice(0, 4).map((it) => ({
+          sha: String(it.sha || 'SHIP').slice(0, 10),
+          time: it.timeLabel || it.time,
+          timeLabel: it.timeLabel || it.time,
+          message: it.message,
+          author: it.repo.split('/')[1] || it.repo,
+          avatarUrl: it.avatarUrl,
+          age: it.age,
+        })),
+      },
+    }),
+    makeScene({
+      id: 'top-ship',
+      kind: 'diff',
+      durationSec: 5.8,
+      kicker: 'TOP SHIP',
+      headline: topRepo || 'Today’s Main Track',
+      body: `${plural(repoStats[0]?.count || topItems.length, 'update')} anchored today’s log — receipts straight from git history.`,
+      narration: topRepo
+        ? `Most momentum landed on ${topRepo.split('/')[1] || topRepo}, keeping the main branch moving.`
+        : `Every beat here comes straight from today’s actual work log — no padded status slides.`,
+      sfx: 'keys',
+      visual: {
+        file: `${topRepo || 'daily-log'} · ${dateLabel}`,
+        risk: 'SHIPPED',
+        lines: topItems.slice(0, 6).map((it, idx) => ({
+          num: idx + 1,
+          type: 'add',
+          text: `+ [${it.time}] ${cleanText(it.message, 66)}`,
+        })),
+      },
+    }),
+    makeScene({
+      id: 'agents',
+      kind: 'kinetic',
+      durationSec: 5.5,
+      kicker: agentSessions > 0 ? 'AGENT SESSIONS' : 'LOCAL + AGENT SYNC',
+      headline:
+        agentSessions > 0
+          ? `${plural(agentSessions, 'agent session')} ran alongside today’s commits`
+          : 'Merge private commits + local AI sessions',
+      body: agentSummaryLine,
+      narration:
+        agentSessions > 0
+          ? `${plural(agentSessions, 'local AI agent session')} helped push today’s commits, with all secrets and raw prompts redacted.`
+          : `Run the local DayRecap scanner to merge private commits and AI agent session counts with automatic secret redaction.`,
+      sfx: 'pop',
+      visual: {
+        source: 'skills/dayrecap-scan.mjs',
+        bullets: [
+          agentSummaryLine,
+          'Auto-redacts API keys, tokens, env vars, and raw private prompts',
+          'Covers Antigravity, Claude Code, Codex, and Cursor workspaces',
+        ],
+      },
+    }),
+    makeScene({
+      id: 'cta',
+      kind: 'cta',
+      durationSec: 4.5,
+      kicker: 'SHIPPED TODAY',
+      headline: `${displaySubject} · Done & Logged`,
+      body: 'Drop this 45-second receipt in standup, Slack, or X and close the laptop.',
+      narration: `That is what shipped today. Drop the clip in standup and call it a clean day.`,
+      sfx: 'ding',
+      visual: {
+        url: profileUrl || `${safeOrigin}/SKILL.md`,
+        badge: 'SHIPPED TODAY',
+        command: 'node skills/dayrecap-scan.mjs --json',
+        tagline: `${plural(totalCommits, 'win')} · ${dateLabel}`,
+      },
+    }),
+  ];
+
+  const agentPrompt = [
+    `Render a sharp 45-second DayRecap daily developer reel for ${displaySubject} (${dateLabel}).`,
+    `Window: ${windowLabel} | Aspect: ${aspect} | Tone: ${tone}.`,
+    `First run: node skills/dayrecap-scan.mjs --json${handle ? ` --github ${handle}` : ''}`,
+    'Logged highlights:',
+    ...topItems.slice(0, 5).map((it) => `- [${it.time}] (${it.repo}) ${it.message}`),
+    '',
+    `Follow ${safeOrigin}/SKILL.md for strict secret redaction, real GitHub avatars/OG previews, neural narration, and 16:9 + 9:16 MP4 export.`,
+  ].join('\n');
+
+  return {
+    tool: tool.id,
+    input: rawInput,
+    options,
+    title: `DayRecap: ${displaySubject} (${dateLabel})`,
+    subtitle: `${plural(totalCommits, 'logged win')} · ${plural(repoCount, 'repo')} · ${windowLabel}`,
+    badge: 'SHIPPED TODAY',
+    aspect,
+    theme: tool.theme,
+    media: {
+      avatarUrl,
+      heroImageUrl,
+      screenshotUrl,
+      faviconUrl: null,
+      brandLabel: topRepo || displaySubject,
+    },
+    metrics: [
+      { label: 'Shipped', value: String(totalCommits) },
+      { label: 'Repos', value: String(repoCount) },
+      { label: agentSessions > 0 ? 'AI Sessions' : 'Window', value: agentSessions > 0 ? String(agentSessions) : windowOpt.toUpperCase() },
+      { label: 'Date', value: dateLabel },
+    ],
+    scenes,
+    artifacts: buildSkillArtifacts({
+      toolId: tool.id,
+      input: rawInput,
+      origin,
+      agentPrompt,
+    }),
+    liveData: {
+      source: mode === 'github' ? 'github' : mode,
+      fetched,
+      fetchedAt: new Date().toISOString(),
+      note,
+      raw: {
+        mode,
+        handle: handle || null,
+        displaySubject,
+        dateLabel,
+        window: windowOpt,
+        windowLabel,
+        tone,
+        topRepo,
+        totalCommits,
+        reposTouched: repoCount,
+        agentSessions,
+        agentBreakdown,
+        timeSpan,
+        timeline: topItems,
+        commits: topItems,
+        pushedRepos: repoStats,
+        scanCommand: 'node skills/dayrecap-scan.mjs --json',
+      },
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Unified Analyzer Entrypoint
 // ---------------------------------------------------------------------------
 
@@ -4442,10 +5120,11 @@ const BUILDERS = {
   releasecast: buildReleaseCast,
   repotour: buildRepoTour,
   tldrreel: buildTldrReel,
+  dayrecap: buildDayRecap,
 };
 
 /**
- * Analyze a live input for any of the 10 standalone apps and return a StoryboardPayload.
+ * Analyze a live input for any of the 11 standalone apps and return a StoryboardPayload.
  * @param {{ tool: string, input: string, options?: Record<string, string>, origin?: string, env?: Record<string, any> }} params
  */
 export async function analyzeTool({ tool, input, options = {}, origin, env = {} }) {

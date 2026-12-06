@@ -12,7 +12,7 @@ You are executing the **Universal Cinema Studio** production pipeline. Every del
 Bundled executable assets in `skills/`:
 - `skills/probe.mjs` -- Zero-dependency OS/GPU/VRAM/toolchain/agent-host detector (`node skills/probe.mjs --json`).
 - `skills/media-fetch.mjs` -- Zero-dependency real media and DPR=2 screenshot fetcher (`node skills/media-fetch.mjs --url <url> --out public/media` or `--github <owner/repo|user> --out public/media`). Downloads real favicons, `og:image`s, GitHub user/org avatars, repo social previews, and crisp headless Chromium `2880x1620` screenshots.
-- `skills/voice-auto.py` -- Hardware-adaptive narration generator (CUDA Qwen3-TTS, Apple Silicon MLX, CPU Kokoro/Edge-TTS, optional Cloud API) with multi-take Whisper WER selection, BS.1770 `-16 LUFS` @ 48kHz normalization, and `lines.json` / `words.json` output.
+- `skills/voice-auto.py` -- Hardware-adaptive neural narration generator (Qwen3-TTS on NVIDIA GPU -> `mlx-audio` on Apple Silicon -> `kokoro-onnx` on CPU -> `edge-tts` MultilingualNeural (`en-US-AndrewMultilingualNeural` default; presets `andrew`, `brian`, `emma`, `ava`, `ryan`) -> opt-in OpenAI `gpt-4o-mini-tts` / ElevenLabs) with multi-take Whisper WER selection, BS.1770 `-16 LUFS` @ 48kHz normalization, and `lines.json` / `words.json` output. Robotic OS TTS (Windows SAPI, `espeak`, `pyttsx3`, macOS `say`) is strictly banned.
 - `skills/sfx.mjs` -- Deterministic zero-dependency procedural 48kHz stereo WAV SFX + ambient music bed synthesizer (`boom`, `whoosh`, `whoosh2`, `key0..3`, `click`, `pop`, `send`, `tapestop`, `ding`, `bed`).
 - `skills/stage-template.tsx` -- Reusable Remotion calm camera (`Stage`, `rectAt`, `CAMERA_EASE`), `RecFrame`, `FocusedCard`, `WordSyncedCaptions`, `pw`/`pwInv`, and `createDuckedBedVolume`.
 - `skills/<recipe>.md` -- 10 dedicated per-tool production specifications.
@@ -31,12 +31,16 @@ node skills/probe.mjs --json
 
 Read `profile` and `missingDeps` from the JSON output and lock your execution plan:
 
-| `profile.voiceTier` | Detected Hardware | TTS Engine | ASR / Word Alignment |
-| --- | --- | --- | --- |
-| `cuda-qwen3-tts` | NVIDIA CUDA GPU >= 8 GB VRAM | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (bf16, 4 takes) | `openai/whisper-large-v3-turbo` (fp16) |
-| `mlx-kokoro` | Apple Silicon (`darwin/arm64`) >= 16 GB RAM | `mlx-audio` (`Kokoro-82M-bf16` / Qwen3 MLX) | `mlx-whisper` (`whisper-large-v3-turbo`) |
-| `cpu-kokoro` | CPU-only or < 8 GB VRAM | `kokoro-onnx` (auto-fallback `edge-tts`) | `faster-whisper` (`base.en`, int8) |
-| `cloud-api` | Explicit `--prefer-cloud` + API key set | ElevenLabs or OpenAI TTS API | `faster-whisper` (`base.en`, int8) |
+| Priority | `profile.voiceTier` | Detected Hardware | Neural TTS Engine | ASR / Word Alignment |
+| --- | --- | --- | --- | --- |
+| 1 | `cuda-qwen3-tts` | NVIDIA CUDA GPU >= 8 GB VRAM | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (bf16, 4 takes) | `openai/whisper-large-v3-turbo` (fp16) |
+| 2 | `mlx-kokoro` / `mlx-audio` | Apple Silicon (`darwin/arm64`) >= 16 GB RAM | `mlx-audio` (`Kokoro-82M-bf16` / Qwen3 MLX) | `mlx-whisper` (`whisper-large-v3-turbo`) |
+| 3 | `cpu-kokoro` | CPU-only or < 8 GB VRAM | `kokoro-onnx` (CPU neural) -> `edge-tts` MultilingualNeural (`en-US-AndrewMultilingualNeural` default; `andrew`, `brian`, `emma`, `ava`, `ryan`) | `faster-whisper` (`base.en`, int8) |
+| 4 | `cloud-api` | Explicit opt-in + API key set | OpenAI `gpt-4o-mini-tts` or ElevenLabs (`eleven_multilingual_v2`) | `faster-whisper` (`base.en`, int8) |
+
+**Strict Neural Voice Quality Rule (Robotic OS TTS Banned):**
+- **NEVER** use robotic operating-system TTS engines in rendered studio videos: **Windows SAPI (`System.Speech.Synthesis`, Microsoft David/Zira/Mark), `espeak` / `espeak-ng`, `pyttsx3`, and macOS `say` are strictly BANNED.**
+- Every hardware tier MUST render narration through `skills/voice-auto.py` using neural speech (`Qwen3-TTS` -> `mlx-audio` -> `kokoro-onnx` -> `edge-tts` MultilingualNeural -> opt-in OpenAI `gpt-4o-mini-tts` / ElevenLabs), loudness-normalized to `-16 LUFS` @ 48kHz PCM.
 
 Video encoding profile selected automatically by `probe.mjs`:
 - NVIDIA GPU: `h264_nvenc`, Remotion `--gl=angle`, concurrency capped cleanly at `<= 6`.
@@ -94,11 +98,12 @@ Ground EVERY video in authentic pixels, icons, avatars, or domain-accurate vecto
    - Prefer authenticated `gh api`; fall back cleanly to public GitHub REST API (`https://api.github.com/...`) with a clean tool `User-Agent`.
    - Never fabricate `+24 -5` line-change deltas when a commit-list endpoint does not include line counts. Never draw giant empty cards for zero-value metrics (e.g. a huge `0 MERGED PRS` box); omit zero-value filler and feature what actually happened.
 
-4. **Real Narration & Procedural Audio:**
-   - Generate multi-take WER-verified narration at `-16 LUFS` @ 48kHz PCM + word-level timestamps (`lines.json` and `words.json`):
+4. **Real Neural Narration & Procedural Audio (Zero Robotic OS TTS):**
+   - Generate multi-take WER-verified neural narration at `-16 LUFS` @ 48kHz PCM + word-level timestamps (`lines.json` and `words.json`) using canonical studio voice presets (`andrew`, `brian`, `emma`, `ava`, `ryan`, defaulting to `en-US-AndrewMultilingualNeural` on `edge-tts`):
      ```bash
-     python skills/voice-auto.py --script voice/script.json --out-dir voice --takes 4
+     python skills/voice-auto.py --script voice/script.json --voice andrew --out-dir voice --takes 4
      ```
+   - Priority cascade is enforced automatically: `Qwen3-TTS` (NVIDIA GPU) -> `mlx-audio` (Apple Silicon) -> `kokoro-onnx` (CPU neural) -> `edge-tts` MultilingualNeural -> opt-in OpenAI `gpt-4o-mini-tts` / ElevenLabs. **NEVER substitute Windows SAPI, `espeak`, `pyttsx3`, or macOS `say`.**
    - Generate deterministic royalty-free 48kHz stereo SFX and ambient bed:
      ```bash
      node skills/sfx.mjs --out public/sfx --bpm 100 --bars 24

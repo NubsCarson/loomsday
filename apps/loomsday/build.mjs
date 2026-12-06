@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOL_IDS } from '../../packages/core/tools.js';
+import { buildWellKnownSkillsIndex } from '../../packages/core/skill-bundle.mjs';
 
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(APP_DIR, '..', '..');
@@ -46,14 +47,42 @@ export async function buildLoomsdayDirectory({ appDir = APP_DIR, rootDir = ROOT_
   // 1. Copy directory public assets
   const publicCount = await copyRecursive(publicDir, distDir);
 
-  // 2. Copy shared browser catalog & geometric app icons
+  // 2. Copy shared browser catalog, universal agent deeplinks & geometric app icons
   await fs.mkdir(path.join(distDir, 'lib'), { recursive: true });
   await fs.copyFile(path.join(coreDir, 'tools.js'), path.join(distDir, 'lib', 'tools.js'));
+  await fs.copyFile(
+    path.join(coreDir, 'agent-deeplinks.js'),
+    path.join(distDir, 'lib', 'agent-deeplinks.js'),
+  );
   await fs.copyFile(path.join(uiDir, 'icons.js'), path.join(distDir, 'icons.js'));
 
-  // 3. Copy universal SKILL.md to dist/SKILL.md and full skill suite to dist/skills/*
+  // 3. Copy universal SKILL.md to dist/SKILL.md, emit well-known discovery manifests, and populate dist/skills/*
   const generalSkillSrc = path.join(skillEngineDir, 'SKILL.md');
+  const generalSkillText = await fs.readFile(generalSkillSrc, 'utf8');
   await fs.copyFile(generalSkillSrc, path.join(distDir, 'SKILL.md'));
+
+  const wellKnownIndex = buildWellKnownSkillsIndex({
+    name: 'loomsday',
+    description:
+      'Universal hardware-adaptive AI video and VibeStack studio engine for 11 standalone apps.',
+    skillMarkdown: generalSkillText,
+    files: [
+      'skills/SKILL.md',
+      'skills/probe.mjs',
+      'skills/voice-auto.py',
+      'skills/sfx.mjs',
+      'skills/media-fetch.mjs',
+      'skills/stage-template.tsx',
+      'skills/dayrecap-scan.mjs',
+      ...TOOL_IDS.map((id) => `skills/${id}.md`),
+    ],
+  });
+  const wellKnownJson = JSON.stringify(wellKnownIndex, null, 2);
+  for (const relDir of ['.well-known/agent-skills', '.well-known/skills']) {
+    const targetDir = path.join(distDir, ...relDir.split('/'));
+    await fs.mkdir(targetDir, { recursive: true });
+    await fs.writeFile(path.join(targetDir, 'index.json'), wellKnownJson, 'utf8');
+  }
 
   const distSkillsDir = path.join(distDir, 'skills');
   await fs.mkdir(distSkillsDir, { recursive: true });
@@ -64,7 +93,7 @@ export async function buildLoomsdayDirectory({ appDir = APP_DIR, rootDir = ROOT_
     skillCount += 1;
   }
 
-  const executables = ['probe.mjs', 'voice-auto.py', 'sfx.mjs', 'media-fetch.mjs', 'stage-template.tsx'];
+  const executables = ['probe.mjs', 'voice-auto.py', 'sfx.mjs', 'media-fetch.mjs', 'stage-template.tsx', 'dayrecap-scan.mjs'];
   for (const file of executables) {
     const src = path.join(skillEngineDir, file);
     if (await exists(src)) {
@@ -86,7 +115,7 @@ export async function buildLoomsdayDirectory({ appDir = APP_DIR, rootDir = ROOT_
     name: 'Loomsday',
     distDir,
     publicCount,
-    sharedCount: 2,
+    sharedCount: 3,
     skillCount,
   };
 

@@ -7,7 +7,12 @@ import path from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { getTool, getAppMeta } from './tools.js';
 import { analyzeTool } from './fetchers.js';
-import { buildStandaloneSkill, resolveSkillSourceFile } from './skill-bundle.mjs';
+import {
+  buildStandaloneSkill,
+  buildWellKnownSkillsIndex,
+  getAllowedSkillFiles,
+  resolveSkillSourceFile,
+} from './skill-bundle.mjs';
 import { synthesizeSpeech, getTtsStatus, TtsInputError } from './tts.mjs';
 import {
   proxySafeImage,
@@ -233,6 +238,7 @@ export function createAppServer({ appId, port, host, appDir, rootDir, autoStart 
     ['/player.js', path.join(playerDir, 'player.js')],
     ['/receipt.js', path.join(playerDir, 'receipt.js')],
     ['/lib/tools.js', path.join(coreDir, 'tools.js')],
+    ['/lib/agent-deeplinks.js', path.join(coreDir, 'agent-deeplinks.js')],
   ]);
 
   let linksCache = null;
@@ -518,6 +524,32 @@ export function createAppServer({ appId, port, host, appDir, rootDir, autoStart 
     if (method !== 'GET' && method !== 'HEAD') {
       res.writeHead(405, { ...SECURITY_HEADERS, Allow: 'GET, HEAD, POST' });
       res.end('Method Not Allowed');
+      return;
+    }
+
+    // Agent Skills well-known discovery manifest (v0.2.0 + legacy Hermes /.well-known/skills/index.json)
+    if (pathname === '/.well-known/agent-skills/index.json' || pathname === '/.well-known/skills/index.json') {
+      try {
+        const skillMarkdown = await buildStandaloneSkill({ appId: cleanAppId, skillEngineDir });
+        const manifest = buildWellKnownSkillsIndex({
+          name: tool.id,
+          description: tool.stealthMeta?.description || tool.tagline,
+          skillMarkdown,
+          files: getAllowedSkillFiles(cleanAppId).map((f) => `skills/${f}`),
+        });
+        const buf = Buffer.from(JSON.stringify(manifest, null, 2), 'utf8');
+        res.writeHead(200, {
+          ...SECURITY_HEADERS,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': buf.length,
+          'Cache-Control': 'public, max-age=300',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.end(method === 'HEAD' ? undefined : buf);
+      } catch {
+        res.writeHead(500, SECURITY_HEADERS);
+        res.end('Well-known skills index unavailable');
+      }
       return;
     }
 

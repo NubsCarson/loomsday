@@ -16,6 +16,7 @@
       "/api/*",
       "/SKILL.md",
       "/skills/*",
+      "/.well-known/*",
       "/vibedrop",
       "/shiplog",
       "/launchcut",
@@ -25,7 +26,8 @@
       "/gitwrapped",
       "/releasecast",
       "/repotour",
-      "/tldrreel"
+      "/tldrreel",
+      "/dayrecap"
     ]
   },
   "d1_databases": [
