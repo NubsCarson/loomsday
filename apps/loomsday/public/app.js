@@ -1,4 +1,4 @@
-// ClipStack Standalone Directory Controller (port 4180)
+// Loomsday Standalone Directory Controller (port 4180)
 // Renders all 10 standalone apps, auto-detects quick-launch URLs, and powers the 4-tab Universal Agent Skill modal.
 
 import {
@@ -9,7 +9,7 @@ import {
 } from '/lib/tools.js';
 import { appMark } from '/icons.js';
 
-const THEME_STORAGE_KEY = 'clipstack-dir-color-scheme';
+const THEME_STORAGE_KEY = 'loomsday-dir-color-scheme';
 const boot = window.__DIRECTORY_BOOT__ || {};
 
 const appsGrid = document.getElementById('apps-grid');

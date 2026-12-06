@@ -1,4 +1,4 @@
-// Standalone static asset builder for ClipStack Directory -> apps/clipstack/dist/
+// Standalone static asset builder for Loomsday Directory -> apps/loomsday/dist/
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +33,7 @@ async function copyRecursive(srcDir, dstDir) {
   return count;
 }
 
-export async function buildClipStackDirectory({ appDir = APP_DIR, rootDir = ROOT_DIR, silent = false } = {}) {
+export async function buildLoomsdayDirectory({ appDir = APP_DIR, rootDir = ROOT_DIR, silent = false } = {}) {
   const distDir = path.join(appDir, 'dist');
   const publicDir = path.join(appDir, 'public');
   const coreDir = path.join(rootDir, 'packages', 'core');
@@ -82,8 +82,8 @@ export async function buildClipStackDirectory({ appDir = APP_DIR, rootDir = ROOT
   }
 
   const summary = {
-    appId: 'clipstack',
-    name: 'ClipStack',
+    appId: 'loomsday',
+    name: 'Loomsday',
     distDir,
     publicCount,
     sharedCount: 2,
@@ -92,7 +92,7 @@ export async function buildClipStackDirectory({ appDir = APP_DIR, rootDir = ROOT
 
   if (!silent) {
     console.log(
-      `[build:clipstack] Built apps/clipstack/dist/ (${publicCount} directory assets, 2 shared modules, 1 universal SKILL.md, ${skillCount} skills/* files).`,
+      `[build:loomsday] Built apps/loomsday/dist/ (${publicCount} directory assets, 2 shared modules, 1 universal SKILL.md, ${skillCount} skills/* files).`,
     );
   }
   return summary;
@@ -102,8 +102,8 @@ const isEntrypoint =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isEntrypoint) {
-  buildClipStackDirectory().catch((err) => {
-    console.error('[build:clipstack] Failed:', err.message);
+  buildLoomsdayDirectory().catch((err) => {
+    console.error('[build:loomsday] Failed:', err.message);
     process.exit(1);
   });
 }

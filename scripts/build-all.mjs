@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Build self-contained dist/ bundles for ClipStack Directory + all 10 standalone apps (11 total).
+// Build self-contained dist/ bundles for Loomsday Directory + all 10 standalone apps (11 total).
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOL_LIST } from '../packages/core/tools.js';
 import { buildStandaloneApp } from '../packages/core/build-app.mjs';
-import { buildClipStackDirectory } from '../apps/clipstack/build.mjs';
+import { buildLoomsdayDirectory } from '../apps/loomsday/build.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -13,8 +13,8 @@ const ROOT = path.resolve(__dirname, '..');
 async function main() {
   const results = [];
   results.push(
-    await buildClipStackDirectory({
-      appDir: path.join(ROOT, 'apps', 'clipstack'),
+    await buildLoomsdayDirectory({
+      appDir: path.join(ROOT, 'apps', 'loomsday'),
       rootDir: ROOT,
     }),
   );

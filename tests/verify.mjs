@@ -1,7 +1,7 @@
-// Monorepo End-to-End Verification Suite (10 Standalone Apps + ClipStack Directory)
+// Monorepo End-to-End Verification Suite (10 Standalone Apps + Loomsday Directory)
 // Builds all 11 apps/*/dist/ bundles, runs static & hardware-probe audits,
-// launches apps/clipstack (:4180) and all 10 standalone servers (:4181-4189, :4191),
-// verifies every route, skill endpoint, /api/tts, /api/media, /api/screenshot,
+// launches apps/loomsday (:4180) and all 10 standalone servers (:4181-4189, :4191),
+// verifies every route, /<slug> shortcut redirects, skill endpoints, /api/tts, /api/media, /api/screenshot,
 // live analyzer, share link, bespoke assets, and strict isolation of the 10 standalone apps
 // (zero directory/Hub leaks), then shuts down all 11 servers cleanly. Zero external deps.
 
@@ -17,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const HOST = '127.0.0.1';
 const DIRECTORY_PORT = 4180;
-const STANDALONE_FORBIDDEN_BRAND_RE = /clipstack/i;
+const STANDALONE_FORBIDDEN_BRAND_RE = /clipstack|loomsday/i;
 const FORBIDDEN_HUB_RE = /STUDIO DIRECTORY|Back to .*Hub|&larr;\s*Hub/i;
 const NUMERIC_KICKER_RE = /^\d{1,2}\s*\//;
 
@@ -213,16 +213,16 @@ async function stopChild(child) {
 }
 
 async function main() {
-  console.log('[verify] Running private monorepo build, static audits, TTS/media/screenshot, ClipStack (:4180), and 10-app live suite...');
+  console.log('[verify] Running private monorepo build, static audits, TTS/media/screenshot, Loomsday (:4180), and 10-app live suite...');
 
-  await test('Build all 11 apps (apps/clipstack + 10 standalone apps) via scripts/build-all.mjs', async () => {
+  await test('Build all 11 apps (apps/loomsday + 10 standalone apps) via scripts/build-all.mjs', async () => {
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-all.mjs')], {
       cwd: ROOT,
       stdio: 'pipe',
     });
 
     // 1. Directory app dist/
-    const dirDist = path.join(ROOT, 'apps', 'clipstack', 'dist');
+    const dirDist = path.join(ROOT, 'apps', 'loomsday', 'dist');
     const dirRequired = [
       'index.html',
       'styles.css',
@@ -250,8 +250,8 @@ async function main() {
     ];
     for (const rel of dirRequired) {
       const full = path.join(dirDist, rel);
-      assert.ok(fs.existsSync(full), `Missing apps/clipstack/dist/${rel}`);
-      assert.ok(fs.statSync(full).size > 0, `Empty apps/clipstack/dist/${rel}`);
+      assert.ok(fs.existsSync(full), `Missing apps/loomsday/dist/${rel}`);
+      assert.ok(fs.statSync(full).size > 0, `Empty apps/loomsday/dist/${rel}`);
     }
 
     // 2. All 10 standalone apps dist/
@@ -306,7 +306,7 @@ async function main() {
     assert.ok(data.profile.videoEncoder, 'Missing profile.videoEncoder');
   });
 
-  await test('Zero emojis, zero leaked paths/secrets across repo, and ZERO ClipStack leaks in packages/ or 10 standalone apps', async () => {
+  await test('Zero emojis, zero leaked paths/secrets across repo, and ZERO ClipStack/Loomsday leaks in packages/ or 10 standalone apps', async () => {
     const skipDirs = new Set(['node_modules', '.git', 'dist', 'data', '.wrangler', '.cache', '__pycache__']);
     const binExts = new Set(['.png', '.jpg', '.jpeg', '.webp', '.ico', '.wav', '.mp3', '.mp4', '.webm']);
     const emojiRe = /\p{Extended_Pictographic}/gu;
@@ -329,7 +329,7 @@ async function main() {
           if (uuidRe.test(text)) issues.push(`UUID:${rel}`);
           const isStandaloneScope =
             rel.startsWith('packages/') ||
-            (rel.startsWith('apps/') && !rel.startsWith('apps/clipstack/'));
+            (rel.startsWith('apps/') && !rel.startsWith('apps/loomsday/'));
           if (isStandaloneScope && STANDALONE_FORBIDDEN_BRAND_RE.test(text)) {
             issues.push(`BRAND_LEAK:${rel}`);
           }
@@ -342,13 +342,13 @@ async function main() {
 
   const children = [];
   try {
-    // Spawn 11th app: ClipStack Directory on :4180
-    const dirProc = spawn(process.execPath, [path.join(ROOT, 'apps', 'clipstack', 'server.mjs')], {
+    // Spawn 11th app: Loomsday Directory on :4180
+    const dirProc = spawn(process.execPath, [path.join(ROOT, 'apps', 'loomsday', 'server.mjs')], {
       cwd: ROOT,
       env: { ...process.env, HOST, PORT: String(DIRECTORY_PORT) },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    children.push({ id: 'clipstack', proc: dirProc });
+    children.push({ id: 'loomsday', proc: dirProc });
 
     // Spawn all 10 standalone apps on :4181-4189 & :4191
     for (const app of APPS) {
@@ -365,15 +365,15 @@ async function main() {
       ...APPS.map((a) => waitForHealth(`http://${HOST}:${a.port}`)),
     ]);
 
-    // --- 11th App: ClipStack Directory (:4180) ---
+    // --- 11th App: Loomsday Directory (:4180) ---
     const dirBase = `http://${HOST}:${DIRECTORY_PORT}`;
 
-    await test(`[clipstack:${DIRECTORY_PORT}] directory /, /api/health, /api/apps, /SKILL.md, all 18 /skills/*, assets`, async () => {
+    await test(`[loomsday:${DIRECTORY_PORT}] directory /, /api/health, /api/apps, /<slug> 302 redirects, /SKILL.md, all 18 /skills/*, assets`, async () => {
       const hRes = await fetch(`${dirBase}/api/health`);
       assert.equal(hRes.status, 200);
       const health = await hRes.json();
       assert.equal(health.ok, true);
-      assert.equal(health.app, 'clipstack');
+      assert.equal(health.app, 'loomsday');
       assert.equal(health.directory, true);
       assert.equal(health.apps, 10);
 
@@ -385,8 +385,31 @@ async function main() {
       const pageRes = await fetch(`${dirBase}/`);
       assert.equal(pageRes.status, 200);
       const html = await pageRes.text();
-      assert.ok(html.includes('ClipStack'), 'Directory / missing ClipStack title');
+      assert.ok(html.includes('Loomsday'), 'Directory / missing Loomsday title');
+      assert.ok(html.includes("It's like Doomsday for Loom."), 'Directory / missing motto');
       assert.ok(html.includes('__DIRECTORY_BOOT__'), 'Directory / missing __DIRECTORY_BOOT__');
+
+      // Shortcut redirects: /<slug>, trailing slash, and query string preservation
+      const redirShiplog = await fetch(`${dirBase}/shiplog`, { redirect: 'manual' });
+      assert.equal(redirShiplog.status, 302, `/shiplog expected 302, got ${redirShiplog.status}`);
+      assert.equal(redirShiplog.headers.get('location'), `http://${HOST}:${APP_PORTS.shiplog}/`);
+
+      const redirTrail = await fetch(`${dirBase}/shiplog/`, { redirect: 'manual' });
+      assert.equal(redirTrail.status, 302, `/shiplog/ expected 302, got ${redirTrail.status}`);
+      assert.equal(redirTrail.headers.get('location'), `http://${HOST}:${APP_PORTS.shiplog}/`);
+
+      const redirQuery = await fetch(`${dirBase}/roastpage?input=https%3A%2F%2Fmeatproxy.help`, { redirect: 'manual' });
+      assert.equal(redirQuery.status, 302, `/roastpage?input=... expected 302, got ${redirQuery.status}`);
+      assert.equal(
+        redirQuery.headers.get('location'),
+        `http://${HOST}:${APP_PORTS.roastpage}/?input=https%3A%2F%2Fmeatproxy.help`,
+      );
+
+      for (const app of APPS) {
+        const r = await fetch(`${dirBase}/${app.id}`, { redirect: 'manual' });
+        assert.equal(r.status, 302, `/${app.id} expected 302, got ${r.status}`);
+        assert.equal(r.headers.get('location'), `http://${HOST}:${app.port}/`);
+      }
 
       const skillFiles = [
         '/SKILL.md',
@@ -402,22 +425,22 @@ async function main() {
       ];
       for (const ep of skillFiles) {
         const r = await fetch(`${dirBase}${ep}`);
-        assert.equal(r.status, 200, `clipstack${ep} returned ${r.status}`);
+        assert.equal(r.status, 200, `loomsday${ep} returned ${r.status}`);
         const txt = await r.text();
-        assert.ok(txt.trim().length > 50, `clipstack${ep} unexpectedly short`);
+        assert.ok(txt.trim().length > 50, `loomsday${ep} unexpectedly short`);
       }
 
       const bad = await fetch(`${dirBase}/skills/..%2Fpackage.json`);
-      assert.ok(bad.status === 400 || bad.status === 404, `clipstack traversal returned ${bad.status}`);
+      assert.ok(bad.status === 400 || bad.status === 404, `loomsday traversal returned ${bad.status}`);
 
       for (const asset of DIRECTORY_ASSETS) {
         const r = await fetch(`${dirBase}${asset.path}`);
-        assert.equal(r.status, 200, `clipstack${asset.path} returned ${r.status}`);
+        assert.equal(r.status, 200, `loomsday${asset.path} returned ${r.status}`);
         const ct = (r.headers.get('content-type') || '').toLowerCase();
-        assert.ok(ct.includes(asset.type), `clipstack${asset.path} ct="${ct}" missing "${asset.type}"`);
+        assert.ok(ct.includes(asset.type), `loomsday${asset.path} ct="${ct}" missing "${asset.type}"`);
         const buf = Buffer.from(await r.arrayBuffer());
-        assert.ok(buf.length > 0, `clipstack${asset.path} empty`);
-        if (asset.png) assert.ok(hasPngSignature(buf), `clipstack${asset.path} invalid PNG`);
+        assert.ok(buf.length > 0, `loomsday${asset.path} empty`);
+        if (asset.png) assert.ok(hasPngSignature(buf), `loomsday${asset.path} invalid PNG`);
       }
     });
 
@@ -517,7 +540,7 @@ async function main() {
     for (const app of APPS) {
       const base = `http://${HOST}:${app.port}`;
 
-      await test(`[${app.id}:${app.port}] health, standalone /, unique OG, zero Hub/ClipStack leaks`, async () => {
+      await test(`[${app.id}:${app.port}] health, standalone /, unique OG, zero Hub/Loomsday/ClipStack leaks`, async () => {
         const hRes = await fetch(`${base}/api/health`);
         assert.equal(hRes.status, 200);
         const health = await hRes.json();
@@ -528,7 +551,7 @@ async function main() {
         const res = await fetch(`${base}/`);
         assert.equal(res.status, 200);
         const html = await res.text();
-        assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(html), `${app.id} / leaked ClipStack brand`);
+        assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(html), `${app.id} / leaked forbidden directory brand`);
         assert.ok(!FORBIDDEN_HUB_RE.test(html), `${app.id} / leaked Hub UI`);
         assert.ok(html.includes(`data-app="${app.id}"`), `${app.id} missing data-app`);
         assert.ok(html.includes('data-standalone="true"'), `${app.id} missing data-standalone`);
@@ -557,7 +580,7 @@ async function main() {
           assert.equal(res.status, 200, `${app.id}${ep} returned ${res.status}`);
           const txt = await res.text();
           assert.ok(txt.trim().length > 50, `${app.id}${ep} unexpectedly short`);
-          assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(txt), `${app.id}${ep} leaked ClipStack brand`);
+          assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(txt), `${app.id}${ep} leaked forbidden directory brand`);
         }
         const bad = await fetch(`${base}/skills/..%2Fpackage.json`);
         assert.ok(bad.status === 400 || bad.status === 404, `${app.id} traversal returned ${bad.status}`);
@@ -581,7 +604,7 @@ async function main() {
         }
         assert.ok(sb.artifacts?.agentPrompt?.length > 40, `${app.id} missing agentPrompt`);
         assert.ok(sb.artifacts?.oneLineCommand?.length > 20, `${app.id} missing oneLineCommand`);
-        assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(JSON.stringify(sb)), `${app.id} analyze leaked ClipStack brand`);
+        assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(JSON.stringify(sb)), `${app.id} analyze leaked forbidden directory brand`);
 
         const lRes = await fetch(`${base}/api/links`, {
           method: 'POST',
@@ -598,7 +621,7 @@ async function main() {
         assert.equal(sRes.headers.get('x-robots-tag'), 'noindex, nofollow');
         const sHtml = await sRes.text();
         assert.ok(sHtml.includes('<meta name="robots" content="noindex, nofollow">'));
-        assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(sHtml), `${app.id} /share leaked ClipStack brand`);
+        assert.ok(!STANDALONE_FORBIDDEN_BRAND_RE.test(sHtml), `${app.id} /share leaked forbidden directory brand`);
         const match = sHtml.match(/<script id="initial-payload" type="application\/json">([\s\S]*?)<\/script>/);
         assert.ok(match, `${app.id} /share missing #initial-payload`);
         const hydrated = JSON.parse(match[1]);

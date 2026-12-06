@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "clipstack",
+  "name": "loomsday",
   "main": "worker.js",
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
@@ -15,13 +15,23 @@
       "/index.html",
       "/api/*",
       "/SKILL.md",
-      "/skills/*"
+      "/skills/*",
+      "/vibedrop",
+      "/shiplog",
+      "/launchcut",
+      "/prwalk",
+      "/chalkboard",
+      "/roastpage",
+      "/gitwrapped",
+      "/releasecast",
+      "/repotour",
+      "/tldrreel"
     ]
   },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "clipstack-db",
+      "database_name": "loomsday-db",
       "database_id": "REPLACE_WITH_D1_DATABASE_ID"
     }
   ]

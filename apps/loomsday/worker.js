@@ -1,7 +1,9 @@
-// Standalone Cloudflare Worker for ClipStack Directory (Workers Static Assets)
-// Full route parity with apps/clipstack/server.mjs.
+// Standalone Cloudflare Worker for Loomsday Directory (Workers Static Assets)
+// Full route parity with apps/loomsday/server.mjs.
 
 import { TOOL_IDS, TOOL_LIST, APP_PORTS } from '../../packages/core/tools.js';
+
+const TOOL_ID_SET = new Set(TOOL_IDS);
 
 const ALLOWED_SKILL_FILES = new Set([
   'SKILL.md',
@@ -63,16 +65,16 @@ function resolveAppUrls(env = {}) {
 }
 
 function buildOgBlock({ origin }) {
-  const title = 'ClipStack — 10 Standalone Developer Video & VibeStack Apps';
+  const title = "Loomsday — It's like Doomsday for Loom.";
   const description =
-    'Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.';
+    'Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.';
   const lines = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeAttr(description)}">`,
     '<meta name="theme-color" content="#0e0e0e">',
     `<link rel="canonical" href="${escapeAttr(`${origin}/`)}">`,
     '<meta property="og:type" content="website">',
-    '<meta property="og:site_name" content="ClipStack">',
+    '<meta property="og:site_name" content="Loomsday">',
     `<meta property="og:title" content="${escapeAttr(title)}">`,
     `<meta property="og:description" content="${escapeAttr(description)}">`,
     `<meta property="og:url" content="${escapeAttr(`${origin}/`)}">`,
@@ -133,7 +135,7 @@ export default {
     if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
       return jsonResponse({
         ok: true,
-        app: 'clipstack',
+        app: 'loomsday',
         directory: true,
         apps: TOOL_LIST.length,
         runtime: 'cloudflare-worker',
@@ -189,6 +191,26 @@ export default {
       return new Response(assetRes.body, { status: 200, headers });
     }
 
+    // Shortcut redirects: /<toolId> (optional trailing slash) -> standalone app origin preserving query string
+    if (method === 'GET' || method === 'HEAD') {
+      const slugMatch = pathname.match(/^\/([a-z0-9-]+)\/?$/i);
+      if (slugMatch) {
+        const slug = slugMatch[1].toLowerCase();
+        if (TOOL_ID_SET.has(slug)) {
+          const appUrls = resolveAppUrls(env);
+          const location = `${appUrls[slug]}/${url.search}`;
+          return new Response(null, {
+            status: 302,
+            headers: {
+              ...SECURITY_HEADERS,
+              Location: location,
+              'Cache-Control': 'no-store',
+            },
+          });
+        }
+      }
+    }
+
     if ((pathname === '/' || pathname === '/index.html') && (method === 'GET' || method === 'HEAD')) {
       const templateRes = await env.ASSETS.fetch(new Request(`${origin}/index.html`));
       if (!templateRes.ok) {
@@ -196,7 +218,7 @@ export default {
       }
       const template = await templateRes.text();
       const bootData = {
-        app: 'clipstack',
+        app: 'loomsday',
         directory: true,
         origin,
         appUrls: resolveAppUrls(env),

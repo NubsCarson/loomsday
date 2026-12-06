@@ -1,7 +1,7 @@
 {
-  "name": "ClipStack",
-  "short_name": "ClipStack",
-  "description": "Directory for 10 standalone developer video and VibeStack spec apps plus one hardware-detecting Universal Agent Skill.",
+  "name": "Loomsday",
+  "short_name": "Loomsday",
+  "description": "It's like Doomsday for Loom. Launch 10 standalone developer video and VibeStack studios plus one hardware-detecting Universal Agent Skill.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0e0e0e",

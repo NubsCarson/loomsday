@@ -1,9 +1,9 @@
 {
-  "name": "@monorepo/clipstack",
+  "name": "@monorepo/loomsday",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Standalone directory and Universal Agent Skill hub linking all 10 independent studio apps.",
+  "description": "Loomsday — It's like Doomsday for Loom. Standalone directory and Universal Agent Skill hub linking all 10 independent studio apps.",
   "engines": {
     "node": ">=20.0.0"
   },

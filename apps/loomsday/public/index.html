@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <script>
     try {
-      var s = localStorage.getItem('clipstack-dir-color-scheme');
+      var s = localStorage.getItem('loomsday-dir-color-scheme');
       if (s === 'light' || s === 'dark') {
         document.querySelector('meta[name="color-scheme"]').content = s;
         document.documentElement.dataset.theme = s;
@@ -14,19 +14,19 @@
     } catch (e) {}
   </script>
   <!-- OG:START -->
-  <title>ClipStack — 10 Standalone Developer Video &amp; VibeStack Apps</title>
-  <meta name="description" content="Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.">
+  <title>Loomsday — It's like Doomsday for Loom.</title>
+  <meta name="description" content="Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.">
   <meta name="theme-color" content="#0e0e0e">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="ClipStack">
-  <meta property="og:title" content="ClipStack — 10 Standalone Developer Video &amp; VibeStack Apps">
-  <meta property="og:description" content="Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.">
+  <meta property="og:site_name" content="Loomsday">
+  <meta property="og:title" content="Loomsday — It's like Doomsday for Loom.">
+  <meta property="og:description" content="Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.">
   <meta property="og:image" content="/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ClipStack — 10 Standalone Developer Video &amp; VibeStack Apps">
-  <meta name="twitter:description" content="Directory for 10 standalone 1:1 developer video and VibeStack spec apps, powered by neural voiceover, real live screenshots, and one universal hardware-detecting SKILL.md.">
+  <meta name="twitter:title" content="Loomsday — It's like Doomsday for Loom.">
+  <meta name="twitter:description" content="Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.">
   <meta name="twitter:image" content="/og.png">
   <link rel="manifest" href="/site.webmanifest">
   <!-- OG:END -->
@@ -39,7 +39,7 @@
 <body>
   <header class="topbar">
     <div class="container topbar-inner">
-      <a class="brand" href="/" aria-label="ClipStack Directory">
+      <a class="brand" href="/" aria-label="Loomsday">
         <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="60" height="60" rx="14" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.2"/>
           <rect x="12" y="14" width="40" height="36" rx="6" stroke="currentColor" stroke-opacity="0.45" stroke-width="2.2"/>
@@ -47,8 +47,8 @@
           <path d="M12 23H18M12 32H18M12 41H18M46 23H52M46 32H52M46 41H52" stroke="currentColor" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>
           <path d="M27.5 22.5L40 32L27.5 41.5V22.5Z" fill="currentColor"/>
         </svg>
-        <span class="brand-name">ClipStack</span>
-        <span class="brand-badge">Directory</span>
+        <span class="brand-name">Loomsday</span>
+        <span class="brand-badge">10 Studios</span>
       </a>
 
       <div class="topbar-actions">
@@ -65,10 +65,10 @@
 
   <main class="container main-shell">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="kicker">10 STANDALONE APPS · UNIVERSAL SKILL.MD</div>
-      <h1 id="hero-title" class="hero-title">Drop a link or idea.<br><span>Launch the right standalone studio.</span></h1>
+      <div class="kicker">10 STANDALONE STUDIOS · UNIVERSAL SKILL.MD</div>
+      <h1 id="hero-title" class="hero-title">It's like Doomsday for Loom.</h1>
       <p class="hero-sub">
-        Ten single-purpose developer video and VibeStack apps running independently with neural voiceover, real screenshots, and one hardware-detecting Agent Skill.
+        Drop a link or idea. Skip the 4-minute screen recording — launch 10 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.
       </p>
 
       <form id="launcher-form" class="launcher-bar" autocomplete="off">
@@ -84,7 +84,7 @@
           >
         </div>
         <div class="launcher-controls">
-          <span id="detected-pill" class="detected-pill" aria-live="polite">VibeDrop · :4181</span>
+          <span id="detected-pill" class="detected-pill" aria-live="polite">VibeDrop</span>
           <button type="submit" class="btn btn-primary" id="launcher-submit">
             <span id="launcher-submit-label">Open VibeDrop</span>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
@@ -129,7 +129,7 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>ClipStack Directory · Local Private Monorepo</span>
+      <span>Loomsday · It's like Doomsday for Loom.</span>
       <span><a href="/SKILL.md" class="footer-link">/SKILL.md</a> · <a href="/skills/probe.mjs" class="footer-link">/skills/probe.mjs</a> · <a href="/skills/media-fetch.mjs" class="footer-link">/skills/media-fetch.mjs</a></span>
     </div>
   </footer>
@@ -192,7 +192,7 @@
   <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- BOOT:START -->
-  <script id="directory-boot" type="application/json">{"app":"clipstack","directory":true}</script>
+  <script id="directory-boot" type="application/json">{"app":"loomsday","directory":true}</script>
   <script>try{window.__DIRECTORY_BOOT__=JSON.parse(document.getElementById('directory-boot').textContent)}catch(e){}</script>
   <!-- BOOT:END -->
   <script type="module" src="/app.js"></script>

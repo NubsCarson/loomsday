@@ -1,6 +1,6 @@
-# ClipStack Monorepo — 10 Standalone Developer Video & Verified App Sites + Directory
+# Loomsday — It's like Doomsday for Loom.
 
-A private, zero-dependency monorepo containing **10 completely independent 1:1 standalone web apps** (`apps/vibedrop` .. `apps/tldrreel`) plus a separate **11th ClipStack Directory app** (`apps/clipstack` on `:4180`), sharing four modular internal packages (`packages/core`, `packages/player`, `packages/ui`, and `packages/skill-engine`).
+A private, zero-dependency monorepo containing **10 completely independent 1:1 standalone web apps** (`apps/vibedrop` .. `apps/tldrreel`) plus a separate **11th Loomsday Directory app** (`apps/loomsday` on `:4180`), sharing four modular internal packages (`packages/core`, `packages/player`, `packages/ui`, and `packages/skill-engine`).
 
 Each of the 10 standalone apps boots directly at `/` as its own native 1:1 developer interface with ZERO directory/hub chrome, its own port, bespoke monochrome favicon & 1200x630 OpenGraph image, live data fetchers, real website screenshots & GitHub avatars, 60fps Canvas video preview with neural voiceover (`Andrew`, `Brian`, `Steffan`, `Emma`, `Guy`) + procedural Web Audio SFX, WebM video export (with baked voiceover + ducked bed), high-DPI PNG card/receipt exporter, persistent `/share/:id` links, and self-contained hardware-detecting `SKILL.md` agent skill.
 
@@ -12,7 +12,7 @@ Each of the 10 standalone apps boots directly at `/` as its own native 1:1 devel
 
 | App | Directory | Local Port | Purpose |
 | --- | --- | --- | --- |
-| **ClipStack Directory** | `apps/clipstack` | `4180` | Separate monochrome directory listing all 10 standalone apps with direct origin links (`APP_URL_<SLUG>` env-overridable in production), an auto-detecting quick-launch bar, and a 4-tab Universal Agent Skill modal (`One-Line Command` \| `General SKILL.md` \| `probe.mjs` \| `media-fetch.mjs`). |
+| **Loomsday** | `apps/loomsday` | `4180` | Separate monochrome directory ("It's like Doomsday for Loom.") listing all 10 standalone studios with direct origin links (`APP_URL_<SLUG>` env-overridable in production), `/<slug>` `302` shortcut redirects (preserving query strings), an auto-detecting quick-launch bar, and a 4-tab Universal Agent Skill modal (`One-Line Command` \| `General SKILL.md` \| `probe.mjs` \| `media-fetch.mjs`). |
 
 ### 10 Independent Standalone Apps
 
@@ -37,9 +37,9 @@ Each of the 10 standalone apps boots directly at `/` as its own native 1:1 devel
 
 `packages/skill-engine/` ships both a standalone universal cinema skill (`packages/skill-engine/SKILL.md`, ready to copy straight into any coding agent's skills folder) and 10 per-app recipes (`packages/skill-engine/<slug>.md`).
 
-Every standalone app serves a 4-tab **Agent Skill** modal (`One-Line Command` | `App SKILL.md` | `General SKILL.md` | `probe.mjs`), and `apps/clipstack` (`:4180`) serves the universal modal (`One-Line Command` | `General SKILL.md` | `probe.mjs` | `media-fetch.mjs`):
+Every standalone app serves a 4-tab **Agent Skill** modal (`One-Line Command` | `App SKILL.md` | `General SKILL.md` | `probe.mjs`), and `apps/loomsday` (`:4180`) serves the universal modal (`One-Line Command` | `General SKILL.md` | `probe.mjs` | `media-fetch.mjs`):
 
-- `GET /SKILL.md` — Complete self-contained standalone skill for that specific app (or the universal master skill on `apps/clipstack`).
+- `GET /SKILL.md` — Complete self-contained standalone skill for that specific app (or the universal master skill on `apps/loomsday`).
 - `GET /skills/general.md` (and `/skills/master.md`) — The general universal hardware-detecting cinema skill.
 - `GET /skills/<slug>.md` — Raw recipe specification for an app.
 - `GET /skills/probe.mjs` — Zero-dependency OS/CPU/RAM/GPU/VRAM/toolchain/agent-host detector (`node packages/skill-engine/probe.mjs --json`).
@@ -89,11 +89,11 @@ pnpm dev
 Zero external npm dependencies are required. Node 20+ (or Node 22/26) runs all 11 apps locally. For instant local neural voiceover in the browser player, ensure Python `edge-tts` is installed (`python -m pip install edge-tts`).
 
 ```bash
-# Run ALL 11 apps simultaneously (ClipStack Directory :4180 + 10 standalone apps :4181-4189 & :4191)
+# Run ALL 11 apps simultaneously (Loomsday Directory :4180 + 10 standalone apps :4181-4189 & :4191)
 npm run dev:all
 
-# Or run a single app (e.g. ClipStack Directory on :4180 or ShipLog on :4182)
-npm run dev:clipstack
+# Or run a single app (e.g. Loomsday Directory on :4180 or ShipLog on :4182)
+npm run dev:loomsday
 npm run dev:shiplog
 
 # Optional: pass GITHUB_TOKEN for higher GitHub REST API rate limits
@@ -105,8 +105,8 @@ npm run voice:gpu
 # Build self-contained dist/ bundles for ALL 11 apps
 npm run build:all
 
-# Or build a single app (e.g. apps/clipstack/dist/ or apps/vibedrop/dist/)
-npm run build:clipstack
+# Or build a single app (e.g. apps/loomsday/dist/ or apps/vibedrop/dist/)
+npm run build:loomsday
 npm run build:vibedrop
 
 # Syntax-check core, directory, and workspace scripts
@@ -173,7 +173,7 @@ To deploy a standalone app (for example `apps/shiplog`):
    npx wrangler deploy --config apps/shiplog/wrangler.local.jsonc
    ```
 
-For `apps/clipstack/` (the directory app), build via `npm run build:clipstack` and optionally set `APP_URL_SHIPLOG`, `APP_URL_VIBEDROP`, etc. in your local wrangler `vars` to point each card at its deployed standalone domain.
+For `apps/loomsday/` (the directory app), build via `npm run build:loomsday` and optionally set `APP_URL_SHIPLOG`, `APP_URL_VIBEDROP`, etc. in your local wrangler `vars` to point each card and `/<slug>` shortcut redirect at its deployed standalone domain.
 
 ---
 
@@ -210,7 +210,7 @@ packages/
     stage-template.tsx    Calm Remotion camera, RecFrame, and WordSyncedCaptions components
     *.md                  10 per-app production specs
 apps/
-  clipstack/              Separate 11th directory app (:4180) + universal SKILL.md modal
+  loomsday/               Separate 11th directory app (:4180), /<slug> redirects & universal SKILL.md modal
   <slug>/                 10 independent apps (vibedrop, shiplog, launchcut, prwalk, chalkboard,
     package.json          roastpage, gitwrapped, releasecast, repotour, tldrreel)
     server.mjs

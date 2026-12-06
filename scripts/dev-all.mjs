@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Spawn ClipStack Directory (:4180) and all 10 standalone apps (:4181-4189, :4191; 4190 is WHATWG Fetch/Chromium-blocked ManageSieve) and forward shutdown signals cleanly.
+// Spawn Loomsday Directory (:4180) and all 10 standalone apps (:4181-4189, :4191; 4190 is WHATWG Fetch/Chromium-blocked ManageSieve) and forward shutdown signals cleanly.
 
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -14,8 +14,8 @@ const children = new Map();
 let shuttingDown = false;
 
 const DIRECTORY_ENTRY = {
-  id: 'clipstack',
-  name: 'ClipStack',
+  id: 'loomsday',
+  name: 'Loomsday',
   port: 4180,
 };
 
