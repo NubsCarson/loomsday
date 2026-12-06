@@ -270,7 +270,14 @@ async function synthesizeWorkersAiMp3(env, text, voiceObj) {
   throw lastErr || new Error('Workers AI TTS synthesis failed');
 }
 
-async function fetchBoundedImageBytes(targetUrl, timeoutMs = SCREENSHOT_TIMEOUT_MS) {
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchBoundedImageBytes(
+  targetUrl,
+  { timeoutMs = SCREENSHOT_TIMEOUT_MS, rejectFinalUrlRe = null } = {},
+) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -284,6 +291,9 @@ async function fetchBoundedImageBytes(targetUrl, timeoutMs = SCREENSHOT_TIMEOUT_
       },
     });
     if (!res.ok) return null;
+    if (rejectFinalUrlRe && res.url && rejectFinalUrlRe.test(res.url)) {
+      return null;
+    }
 
     const lenHeader = Number(res.headers.get('content-length') || 0);
     if (Number.isFinite(lenHeader) && lenHeader > MAX_SCREENSHOT_BYTES) {
@@ -345,17 +355,47 @@ async function captureEdgeScreenshot(publicUrlString) {
       url:
         `https://api.microlink.io/?url=${encodeURIComponent(publicUrlString)}` +
         '&screenshot=true&meta=false&embed=screenshot.url&viewport.width=1280&viewport.height=720',
+      attempts: 1,
+      retryDelaysMs: [],
+      timeoutMs: 8_000,
     },
     {
       name: 'thumio',
       url: `https://image.thum.io/get/width/1280/crop/720/noanimate/${publicUrlString}`,
+      attempts: 3,
+      retryDelaysMs: [850, 1200],
+      timeoutMs: 14_000,
+      maxElapsedToRetryMs: 6_500,
+    },
+    {
+      name: 'mshots',
+      url: `https://s0.wp.com/mshots/v1/${encodeURIComponent(publicUrlString)}?w=1280&h=720`,
+      attempts: 4,
+      retryDelaysMs: [1500, 1500, 1800],
+      timeoutMs: 8_000,
+      maxElapsedToRetryMs: 6_500,
+      rejectFinalUrlRe: /\/mshots\/v1\/default\b/i,
     },
   ];
 
   for (const provider of providers) {
-    const shot = await fetchBoundedImageBytes(provider.url);
-    if (shot) {
-      return { ...shot, provider: provider.name };
+    for (let attempt = 0; attempt < provider.attempts; attempt += 1) {
+      const startedAt = Date.now();
+      const shot = await fetchBoundedImageBytes(provider.url, {
+        timeoutMs: provider.timeoutMs,
+        rejectFinalUrlRe: provider.rejectFinalUrlRe || null,
+      });
+      if (shot) {
+        return { ...shot, provider: provider.name };
+      }
+      const elapsed = Date.now() - startedAt;
+      const hasMoreAttempts = attempt + 1 < provider.attempts;
+      if (!hasMoreAttempts) break;
+      if (provider.maxElapsedToRetryMs && elapsed >= provider.maxElapsedToRetryMs) {
+        break;
+      }
+      const delayMs = provider.retryDelaysMs[attempt] ?? 900;
+      await sleepMs(delayMs);
     }
   }
   return null;
