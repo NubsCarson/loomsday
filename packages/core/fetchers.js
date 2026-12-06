@@ -498,9 +498,322 @@ function githubHeaders(env) {
   return headers;
 }
 
+const EDGE_GH_CACHE_TTL_SEC = 300;
+
+async function edgeCacheMatchText(cacheUrl) {
+  if (typeof caches === 'undefined' || !caches?.default || typeof Request === 'undefined') {
+    return null;
+  }
+  try {
+    const hit = await caches.default.match(new Request(cacheUrl, { method: 'GET' }));
+    if (!hit || !hit.ok) return null;
+    return await hit.text();
+  } catch {
+    return null;
+  }
+}
+
+async function edgeCachePutText(cacheUrl, text, contentType, ttlSec = EDGE_GH_CACHE_TTL_SEC) {
+  if (typeof caches === 'undefined' || !caches?.default || typeof Request === 'undefined' || typeof Response === 'undefined') {
+    return;
+  }
+  try {
+    const res = new Response(text, {
+      status: 200,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': `public, max-age=${ttlSec}`,
+      },
+    });
+    await caches.default.put(new Request(cacheUrl, { method: 'GET' }), res);
+  } catch {
+    // Ignore edge cache write errors cleanly
+  }
+}
+
 async function ghGet(path, env) {
   const url = path.startsWith('http') ? path : `https://api.github.com${path}`;
-  return fetchJsonSafe(url, { headers: githubHeaders(env), timeoutMs: DEFAULT_TIMEOUT_MS });
+  const headers = githubHeaders(env);
+  const canCache = !headers.Authorization;
+
+  if (canCache) {
+    const cachedText = await edgeCacheMatchText(url);
+    if (cachedText) {
+      try {
+        return {
+          ok: true,
+          status: 200,
+          data: JSON.parse(cachedText),
+          error: null,
+          rateLimitRemaining: null,
+          cached: true,
+        };
+      } catch {
+        // Fall through to live fetch on corrupted cache entry
+      }
+    }
+  }
+
+  const res = await fetchJsonSafe(url, { headers, timeoutMs: DEFAULT_TIMEOUT_MS });
+  if (canCache && res.ok && res.data !== null) {
+    await edgeCachePutText(url, JSON.stringify(res.data), 'application/json; charset=utf-8');
+  }
+  return res;
+}
+
+// ---------------------------------------------------------------------------
+// Zero-Dep Public GitHub Atom XML Fallbacks (bypass api.github.com 60/hr IP cap)
+// ---------------------------------------------------------------------------
+
+function normalizeAtomIsoDate(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const spaced = s.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+([+-]\d{2})(\d{2})$/);
+  if (spaced) {
+    return `${spaced[1]}T${spaced[2]}${spaced[3]}:${spaced[4]}`;
+  }
+  const ts = Date.parse(s);
+  return Number.isFinite(ts) ? new Date(ts).toISOString() : '';
+}
+
+function upgradeGithubAvatarThumb(rawUrl) {
+  const clean = decodeHtmlEntities(String(rawUrl || '').trim());
+  if (!clean) return '';
+  return clean.replace(/([?&])s=\d+\b/, '$1s=200');
+}
+
+async function fetchAtomXml(url) {
+  const cachedXml = await edgeCacheMatchText(url);
+  if (cachedXml && cachedXml.includes('<feed')) {
+    return { ok: true, text: cachedXml, cached: true };
+  }
+  const res = await fetchTextSafe(url, {
+    timeoutMs: DEFAULT_TIMEOUT_MS,
+    maxBytes: 250_000,
+    headers: { Accept: 'application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5' },
+  });
+  if (res.ok && res.text && res.text.includes('<feed')) {
+    await edgeCachePutText(url, res.text, 'application/atom+xml; charset=utf-8');
+    return { ok: true, text: res.text, cached: false };
+  }
+  return { ok: false, text: '', error: res.error || 'Atom feed unavailable' };
+}
+
+function extractXmlEntries(xml) {
+  return String(xml || '').match(/<entry\b[\s\S]*?<\/entry>/gi) || [];
+}
+
+function extractXmlTag(block, tag) {
+  const m = String(block || '').match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+  return m ? decodeHtmlEntities(m[1]).trim() : '';
+}
+
+export async function fetchGithubCommitsAtom(owner, repo) {
+  if (!owner || !repo) return [];
+  const url = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits.atom`;
+  const res = await fetchAtomXml(url);
+  if (!res.ok) return [];
+
+  const commits = [];
+  for (const entry of extractXmlEntries(res.text).slice(0, 30)) {
+    const idText = extractXmlTag(entry, 'id');
+    const hrefMatch = entry.match(/<link\b[^>]*href=["']([^"']+)["']/i);
+    const href = hrefMatch ? decodeHtmlEntities(hrefMatch[1]) : '';
+    const shaMatch =
+      href.match(/\/commit\/([0-9a-f]{7,40})/i) ||
+      idText.match(/Commit\/([0-9a-f]{7,40})/i);
+    const sha = shaMatch ? shaMatch[1] : '';
+
+    const rawContent = extractXmlTag(entry, 'content');
+    const preMatch = rawContent.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i);
+    const titleRaw = stripTags(extractXmlTag(entry, 'title'));
+    const fullMsg = preMatch ? stripTags(preMatch[1]) : titleRaw;
+    const message = cleanText(fullMsg || titleRaw || 'Code update', 200);
+
+    const updated = normalizeAtomIsoDate(extractXmlTag(entry, 'updated'));
+    const authorBlock = (entry.match(/<author>([\s\S]*?)<\/author>/i) || [])[1] || '';
+    const authorName = stripTags(extractXmlTag(authorBlock, 'name')) || owner;
+    const authorUri = extractXmlTag(authorBlock, 'uri');
+    const loginMatch = authorUri.match(/github\.com\/([A-Za-z0-9-]+)\/?$/i);
+    const authorLogin = loginMatch ? loginMatch[1] : authorName;
+
+    const thumbMatch = entry.match(/<media:thumbnail\b[^>]*url=["']([^"']+)["']/i);
+    const avatarUrl = upgradeGithubAvatarThumb(thumbMatch ? thumbMatch[1] : '');
+
+    if (sha || message) {
+      commits.push({
+        sha: sha || `atom${commits.length + 1}`,
+        commit: {
+          message,
+          author: {
+            name: authorName,
+            date: updated || new Date().toISOString(),
+          },
+        },
+        author: {
+          login: authorLogin,
+          avatar_url: avatarUrl || `https://github.com/${encodeURIComponent(authorLogin)}.png?size=200`,
+        },
+      });
+    }
+  }
+  return commits;
+}
+
+export async function fetchGithubUserAtom(username) {
+  const handle = String(username || '').replace(/^@/, '').trim();
+  if (!handle) return { ok: false, avatarUrl: '', events: [], repos: [] };
+  const url = `https://github.com/${encodeURIComponent(handle)}.atom`;
+  const res = await fetchAtomXml(url);
+  if (!res.ok) return { ok: false, avatarUrl: '', events: [], repos: [] };
+
+  let avatarUrl = '';
+  const events = [];
+  const repoSet = new Set();
+
+  for (const entry of extractXmlEntries(res.text).slice(0, 30)) {
+    const idText = extractXmlTag(entry, 'id');
+    const kindMatch = idText.match(/:([A-Za-z0-9_]+)\//);
+    const kind = kindMatch ? kindMatch[1] : '';
+
+    const hrefMatch = entry.match(/<link\b[^>]*href=["']([^"']+)["']/i);
+    const href = hrefMatch ? decodeHtmlEntities(hrefMatch[1]) : '';
+    const thumbMatch = entry.match(/<media:thumbnail\b[^>]*url=["']([^"']+)["']/i);
+    const entryAvatar = upgradeGithubAvatarThumb(thumbMatch ? thumbMatch[1] : '');
+    if (!avatarUrl && entryAvatar) avatarUrl = entryAvatar;
+
+    const htmlContent = extractXmlTag(entry, 'content');
+    const relTimeMatch = htmlContent.match(/<relative-time\b[^>]*datetime=["']([^"']+)["']/i);
+    const createdAt =
+      normalizeAtomIsoDate(relTimeMatch ? relTimeMatch[1] : '') ||
+      normalizeAtomIsoDate(extractXmlTag(entry, 'published') || extractXmlTag(entry, 'updated')) ||
+      new Date().toISOString();
+
+    const repoFromHref = href.match(/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/i);
+    const repoFromContent = htmlContent.match(/href=["'](?:https?:\/\/github\.com)?\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:\/(?:pull|commit|tree|releases)\b|["'])/i);
+    const repoName = (repoFromHref && repoFromHref[1]) || (repoFromContent && repoFromContent[1]) || '';
+    if (repoName && !/^orgs\/|^users\//i.test(repoName)) {
+      repoSet.add(repoName);
+    }
+
+    if (kind === 'push' || kind === 'PushEvent') {
+      const branchMatch = htmlContent.match(/class=["'][^"']*branch-name[^"']*["'][^>]*>([\s\S]*?)<\/a>/i);
+      const branch = branchMatch ? stripTags(branchMatch[1]) : 'main';
+      const commits = [];
+      const liRe = /<li\b[^>]*>([\s\S]*?)<\/li>/gi;
+      let li;
+      while ((li = liRe.exec(htmlContent)) !== null) {
+        const block = li[1];
+        const cSha = block.match(/\/commit\/([0-9a-f]{7,40})/i);
+        const bq = block.match(/<blockquote\b[^>]*>([\s\S]*?)<\/blockquote>/i);
+        const msg = bq ? stripTags(bq[1]) : '';
+        if (cSha || msg) {
+          commits.push({
+            sha: cSha ? cSha[1] : '',
+            message: cleanText(msg || `Pushed update to ${repoName || handle}`, 180),
+          });
+        }
+      }
+      events.push({
+        type: 'PushEvent',
+        created_at: createdAt,
+        repo: { name: repoName || handle },
+        payload: {
+          ref: `refs/heads/${branch}`,
+          size: commits.length || 1,
+          commits,
+        },
+      });
+    } else if (kind === 'pr_merged' || kind === 'pr_created' || kind === 'PullRequestEvent') {
+      const prNumMatch = href.match(/\/pull\/(\d+)/i) || htmlContent.match(/\/pull\/(\d+)/i);
+      const prNum = prNumMatch ? Number(prNumMatch[1]) : 0;
+      const titleLinkMatch = htmlContent.match(
+        /<a\b[^>]*class=["'][^"']*color-fg-default[^"']*text-bold[^"']*["'][^>]*>([\s\S]*?)<\/a>/i,
+      );
+      const prTitle = titleLinkMatch
+        ? stripTags(titleLinkMatch[1])
+        : stripTags(extractXmlTag(entry, 'title'));
+      const isMerged = kind === 'pr_merged' || /\bmerged\b/i.test(htmlContent.slice(0, 600));
+      events.push({
+        type: 'PullRequestEvent',
+        created_at: createdAt,
+        repo: { name: repoName || handle },
+        payload: {
+          action: isMerged ? 'closed' : 'opened',
+          number: prNum,
+          pull_request: {
+            number: prNum,
+            title: cleanText(prTitle, 140),
+            merged: isMerged,
+          },
+        },
+      });
+    } else if (kind === 'release' || kind === 'ReleaseEvent') {
+      const tagMatch = href.match(/\/releases\/tag\/([^/?#]+)/i);
+      const tag = tagMatch ? decodeURIComponent(tagMatch[1]) : 'latest';
+      events.push({
+        type: 'ReleaseEvent',
+        created_at: createdAt,
+        repo: { name: repoName || handle },
+        payload: {
+          release: {
+            tag_name: tag,
+            name: stripTags(extractXmlTag(entry, 'title')) || tag,
+          },
+        },
+      });
+    } else if (kind === 'CreateEvent' || kind === 'repo_created') {
+      events.push({
+        type: 'CreateEvent',
+        created_at: createdAt,
+        repo: { name: repoName || handle },
+        payload: { ref_type: 'repository' },
+      });
+    }
+  }
+
+  return {
+    ok: events.length > 0,
+    avatarUrl,
+    events,
+    repos: Array.from(repoSet),
+  };
+}
+
+export async function fetchGithubReleasesAtom(owner, repo) {
+  if (!owner || !repo) return [];
+  const url = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/releases.atom`;
+  const res = await fetchAtomXml(url);
+  if (!res.ok) return [];
+
+  const releases = [];
+  for (const entry of extractXmlEntries(res.text).slice(0, 8)) {
+    const hrefMatch = entry.match(/<link\b[^>]*href=["']([^"']+)["']/i);
+    const href = hrefMatch ? decodeHtmlEntities(hrefMatch[1]) : '';
+    const tagMatch = href.match(/\/releases\/tag\/([^/?#]+)/i);
+    const tagName = tagMatch ? decodeURIComponent(tagMatch[1]) : '';
+    const name = stripTags(extractXmlTag(entry, 'title')) || tagName || `${repo} release`;
+    const publishedAt = normalizeAtomIsoDate(extractXmlTag(entry, 'updated')) || new Date().toISOString();
+
+    const htmlContent = extractXmlTag(entry, 'content')
+      .replace(/<pre\b[\s\S]*?<\/pre>/gi, ' ')
+      .replace(/<div\b[^>]*highlight[^>]*>[\s\S]*?<\/div>/gi, ' ');
+    const lines = [];
+    const liRe = /<(?:li|h2|h3|p)\b[^>]*>([\s\S]*?)<\/(?:li|h2|h3|p)>/gi;
+    let m;
+    while ((m = liRe.exec(htmlContent)) !== null && lines.length < 30) {
+      const txt = stripTags(m[1]);
+      if (txt.length >= 10) lines.push(`- ${txt}`);
+    }
+
+    releases.push({
+      tag_name: tagName || name,
+      name,
+      published_at: publishedAt,
+      body: lines.join('\n'),
+    });
+  }
+  return releases;
 }
 
 function decodeBase64Utf8(b64) {
@@ -1497,11 +1810,25 @@ async function buildShipLog({ input, options, origin, env }) {
 
   let commits = Array.isArray(windowCommitsRes.data) ? windowCommitsRes.data : [];
   let windowLabel = timeframe === '24h' ? 'Past 24 hours' : `Past ${days} days`;
+  let usedAtomFallback = false;
   if (commits.length === 0) {
     const latestRes = await ghGet(`/repos/${owner}/${repo}/commits?per_page=15`, env);
     if (Array.isArray(latestRes.data) && latestRes.data.length > 0) {
       commits = latestRes.data;
       windowLabel = `Latest ${plural(commits.length, 'update')}`;
+    } else {
+      const atomCommits = await fetchGithubCommitsAtom(owner, repo);
+      if (atomCommits.length > 0) {
+        usedAtomFallback = true;
+        const sinceMs = Date.parse(sinceIso);
+        const inWindow = atomCommits.filter((c) => Date.parse(c.commit?.author?.date || '') >= sinceMs);
+        if (inWindow.length > 0) {
+          commits = inWindow;
+        } else {
+          commits = atomCommits.slice(0, 15);
+          windowLabel = `Latest ${plural(commits.length, 'update')}`;
+        }
+      }
     }
   }
 
@@ -1511,10 +1838,15 @@ async function buildShipLog({ input, options, origin, env }) {
 
   const fetched = Boolean(repoInfo || commits.length > 0);
   const note = fetched
-    ? `Loaded live GitHub activity for ${fullName} (${windowLabel}).`
+    ? usedAtomFallback
+      ? `Loaded live GitHub commits via public Atom feed for ${fullName} (${windowLabel}).`
+      : `Loaded live GitHub activity for ${fullName} (${windowLabel}).`
     : `GitHub API returned ${repoRes.error || windowCommitsRes.error || 'unavailable'} — built clean recap outline.`;
 
-  const ownerAvatarUrl = buildGithubAvatarProxy(repoInfo?.owner?.avatar_url, owner);
+  const ownerAvatarUrl = buildGithubAvatarProxy(
+    repoInfo?.owner?.avatar_url || commits[0]?.author?.avatar_url,
+    owner,
+  );
   const heroImageUrl = buildGithubSocialPreviewProxy(owner, repo);
 
   const authorMap = new Map();
@@ -3231,13 +3563,16 @@ async function buildGitWrapped({ input, options, origin, env }) {
       ghGet(`/repos/${parsed.owner}/${parsed.repo}/contributors?per_page=10`, env),
     ]);
     const repoInfo = repoRes.ok ? repoRes.data : null;
-    const commits = Array.isArray(commitsRes.data) ? commitsRes.data : [];
+    let commits = Array.isArray(commitsRes.data) ? commitsRes.data : [];
     const contribs = Array.isArray(contribRes.data) ? contribRes.data : [];
+    if (commits.length === 0) {
+      commits = await fetchGithubCommitsAtom(parsed.owner, parsed.repo);
+    }
     fetched = Boolean(repoInfo || commits.length);
     note = fetched
       ? `Loaded live GitHub commit history for ${displayTarget}.`
       : `GitHub API returned ${repoRes.error || commitsRes.error || 'unavailable'}.`;
-    rawAvatarUrl = repoInfo?.owner?.avatar_url || '';
+    rawAvatarUrl = repoInfo?.owner?.avatar_url || commits[0]?.author?.avatar_url || '';
     totalStars = repoInfo?.stargazers_count || 0;
     publicRepos = contribs.length || 1;
     followers = repoInfo?.forks_count || 0;
@@ -3259,17 +3594,28 @@ async function buildGitWrapped({ input, options, origin, env }) {
     ]);
     const user = userRes.ok ? userRes.data : null;
     const repos = Array.isArray(reposRes.data) ? reposRes.data : [];
-    const events = Array.isArray(eventsRes.data) ? eventsRes.data : [];
+    let events = Array.isArray(eventsRes.data) ? eventsRes.data : [];
+    let atomFeed = null;
+    if (events.length === 0) {
+      atomFeed = await fetchGithubUserAtom(handle);
+      if (atomFeed.ok) {
+        events = atomFeed.events;
+      }
+    }
     fetched = Boolean(user || repos.length || events.length);
     note = fetched
-      ? `Loaded live GitHub profile, ${repos.length} repos, and recent pushes for @${handle}.`
+      ? atomFeed?.ok && !user
+        ? `Loaded live GitHub activity via public Atom feed for @${handle}.`
+        : `Loaded live GitHub profile, ${repos.length || atomFeed?.repos?.length || 0} repos, and recent pushes for @${handle}.`
       : `GitHub API returned ${userRes.error || 'unavailable'} — built receipt template.`;
 
-    rawAvatarUrl = user?.avatar_url || '';
-    publicRepos = user?.public_repos ?? repos.length;
+    rawAvatarUrl = user?.avatar_url || atomFeed?.avatarUrl || '';
+    publicRepos = user?.public_repos ?? (repos.length || atomFeed?.repos?.length || 0);
     followers = user?.followers ?? 0;
     if (repos.length > 0 && repos[0]?.name) {
       topRepoSlug = `${repos[0].owner?.login || handle}/${repos[0].name}`;
+    } else if (atomFeed?.repos?.length > 0) {
+      topRepoSlug = atomFeed.repos[0];
     }
     for (const r of repos) {
       totalStars += r.stargazers_count || 0;
@@ -3287,16 +3633,23 @@ async function buildGitWrapped({ input, options, origin, env }) {
         for (const c of ev.payload.commits) {
           if (c.message) commitMessages.push(c.message.split('\n')[0]);
         }
+      } else if (ev.type === 'PullRequestEvent' && ev.payload?.pull_request?.title) {
+        commitMessages.push(ev.payload.pull_request.title);
       }
     }
-    if (commitMessages.length < 5 && repos.length > 0) {
-      const topRepo = repos[0];
-      const fallbackCommits = await ghGet(
-        `/repos/${topRepo.owner?.login || handle}/${topRepo.name}/commits?per_page=25`,
-        env,
-      );
-      if (Array.isArray(fallbackCommits.data)) {
-        for (const c of fallbackCommits.data) {
+    if (commitMessages.length < 5 && (repos.length > 0 || topRepoSlug)) {
+      const fallbackOwner = repos[0]?.owner?.login || (topRepoSlug.includes('/') ? topRepoSlug.split('/')[0] : handle);
+      const fallbackName = repos[0]?.name || (topRepoSlug.includes('/') ? topRepoSlug.split('/')[1] : '');
+      if (fallbackName) {
+        const fallbackCommits = await ghGet(
+          `/repos/${fallbackOwner}/${fallbackName}/commits?per_page=25`,
+          env,
+        );
+        const list =
+          Array.isArray(fallbackCommits.data) && fallbackCommits.data.length > 0
+            ? fallbackCommits.data
+            : await fetchGithubCommitsAtom(fallbackOwner, fallbackName);
+        for (const c of list) {
           const msg = (c.commit?.message || '').split('\n')[0];
           if (msg) commitMessages.push(msg);
           const dt = c.commit?.author?.date;
@@ -3644,11 +3997,23 @@ async function buildReleaseCast({ input, options, origin, env }) {
   ]);
 
   const repoInfo = repoRes.ok && repoRes.data ? repoRes.data : null;
-  const releases = Array.isArray(releasesRes.data) ? releasesRes.data : [];
+  let releases = Array.isArray(releasesRes.data) ? releasesRes.data : [];
   const tags = Array.isArray(tagsRes.data) ? tagsRes.data : [];
-  const commits = Array.isArray(commitsRes.data) ? commitsRes.data : [];
+  let commits = Array.isArray(commitsRes.data) ? commitsRes.data : [];
 
-  const ownerAvatarUrl = buildGithubAvatarProxy(repoInfo?.owner?.avatar_url, owner);
+  if (releases.length === 0 || commits.length === 0) {
+    const [atomReleases, atomCommits] = await Promise.all([
+      releases.length === 0 ? fetchGithubReleasesAtom(owner, repo) : Promise.resolve([]),
+      commits.length === 0 ? fetchGithubCommitsAtom(owner, repo) : Promise.resolve([]),
+    ]);
+    if (releases.length === 0 && atomReleases.length > 0) releases = atomReleases;
+    if (commits.length === 0 && atomCommits.length > 0) commits = atomCommits;
+  }
+
+  const ownerAvatarUrl = buildGithubAvatarProxy(
+    repoInfo?.owner?.avatar_url || commits[0]?.author?.avatar_url,
+    owner,
+  );
   const heroImageUrl = buildGithubSocialPreviewProxy(owner, repo);
 
   const selectedRelease = parsed.tag
@@ -4622,11 +4987,25 @@ async function buildDayRecap({ input, options, origin, env }) {
     ]);
 
     const user = userRes.ok && userRes.data ? userRes.data : null;
-    const allEvents = Array.isArray(eventsRes.data) ? eventsRes.data : [];
+    let allEvents = Array.isArray(eventsRes.data) ? eventsRes.data : [];
     const pushedRepos = Array.isArray(reposRes.data) ? reposRes.data : [];
-    fetched = Boolean(user || allEvents.length > 0 || pushedRepos.length > 0);
+    let usedAtomFallback = false;
+    let atomRepos = [];
+    let atomAvatarUrl = '';
 
-    avatarUrl = buildGithubAvatarProxy(user?.avatar_url, handle);
+    // Fallback to public github.com/<handle>.atom when api.github.com is rate-limited (403/429) or empty
+    if (allEvents.length === 0) {
+      const atomFeed = await fetchGithubUserAtom(handle);
+      if (atomFeed.ok && atomFeed.events.length > 0) {
+        allEvents = atomFeed.events;
+        atomRepos = atomFeed.repos;
+        atomAvatarUrl = atomFeed.avatarUrl;
+        usedAtomFallback = true;
+      }
+    }
+
+    fetched = Boolean(user || allEvents.length > 0 || pushedRepos.length > 0);
+    avatarUrl = buildGithubAvatarProxy(user?.avatar_url || atomAvatarUrl, handle);
 
     const recentEvents = allEvents.filter((ev) => Date.parse(ev.created_at || '') >= cutoffMs);
     const activeEvents = recentEvents.length > 0 ? recentEvents : allEvents.slice(0, 20);
@@ -4730,34 +5109,46 @@ async function buildDayRecap({ input, options, origin, env }) {
     const fallbackRepo = pushedRepos[0];
     const needConcreteCommits =
       timelineItems.length < 4 || (genericEventCount > 0 && genericEventCount >= Math.ceil(timelineItems.length / 2));
-    if (needConcreteCommits && pushedRepos.length > 0) {
-      const targetRepos = pushedRepos.filter((r) => r?.full_name).slice(0, 2);
-      const commitBatches = await Promise.all(
-        targetRepos.map((r) => ghGet(`/repos/${r.full_name}/commits?per_page=6`, env)),
-      );
-      const concreteItems = [];
-      for (let i = 0; i < targetRepos.length; i += 1) {
-        const repoObj = targetRepos[i];
-        const batch = Array.isArray(commitBatches[i]?.data) ? commitBatches[i].data : [];
-        for (const c of batch) {
-          const dt = c.commit?.author?.date || repoObj.pushed_at;
-          const tLabel = formatClockHHMM(dt, concreteItems.length);
-          concreteItems.push({
-            time: tLabel,
-            timeLabel: tLabel,
-            sha: String(c.sha || '').slice(0, 7) || 'main',
-            repo: repoObj.full_name,
-            message: humanizeCommitMessage(c.commit?.message, 74),
-            author: c.author?.login || handle,
-            avatarUrl: buildGithubAvatarProxy(c.author?.avatar_url, c.author?.login || handle),
-            age: formatRelativeAge(dt),
-          });
-          repoCounter.set(repoObj.full_name, (repoCounter.get(repoObj.full_name) || 0) + 1);
+    if (needConcreteCommits) {
+      const targetFullNames = [
+        ...pushedRepos.filter((r) => r?.full_name).map((r) => r.full_name),
+        ...atomRepos,
+      ].filter((v, idx, arr) => v && v.includes('/') && arr.indexOf(v) === idx).slice(0, 2);
+
+      if (targetFullNames.length > 0) {
+        const commitBatches = await Promise.all(
+          targetFullNames.map(async (fullSlug) => {
+            const cRes = await ghGet(`/repos/${fullSlug}/commits?per_page=6`, env);
+            if (Array.isArray(cRes.data) && cRes.data.length > 0) return cRes.data;
+            const [o, r] = fullSlug.split('/');
+            return fetchGithubCommitsAtom(o, r);
+          }),
+        );
+        const concreteItems = [];
+        for (let i = 0; i < targetFullNames.length; i += 1) {
+          const fullSlug = targetFullNames[i];
+          const repoObj = pushedRepos.find((r) => r.full_name === fullSlug);
+          const batch = Array.isArray(commitBatches[i]) ? commitBatches[i] : [];
+          for (const c of batch.slice(0, 6)) {
+            const dt = c.commit?.author?.date || repoObj?.pushed_at;
+            const tLabel = formatClockHHMM(dt, concreteItems.length);
+            concreteItems.push({
+              time: tLabel,
+              timeLabel: tLabel,
+              sha: String(c.sha || '').slice(0, 7) || 'main',
+              repo: fullSlug,
+              message: humanizeCommitMessage(c.commit?.message, 74),
+              author: c.author?.login || handle,
+              avatarUrl: buildGithubAvatarProxy(c.author?.avatar_url, c.author?.login || handle),
+              age: formatRelativeAge(dt),
+            });
+            repoCounter.set(fullSlug, (repoCounter.get(fullSlug) || 0) + 1);
+          }
         }
-      }
-      if (concreteItems.length > 0) {
-        // Put concrete commit messages ahead of untitled generic PR/push stubs, preserving real PRs too
-        timelineItems = [...concreteItems, ...timelineItems];
+        if (concreteItems.length > 0) {
+          // Put concrete commit messages ahead of untitled generic PR/push stubs, preserving real PRs too
+          timelineItems = [...concreteItems, ...timelineItems];
+        }
       }
     }
 
@@ -4773,6 +5164,11 @@ async function buildDayRecap({ input, options, origin, env }) {
     for (const r of pushedRepos.slice(0, 5)) {
       if (r.full_name && !repoCounter.has(r.full_name)) {
         repoCounter.set(r.full_name, 1);
+      }
+    }
+    for (const rName of atomRepos.slice(0, 5)) {
+      if (rName && !repoCounter.has(rName)) {
+        repoCounter.set(rName, 1);
       }
     }
 
@@ -4840,7 +5236,9 @@ async function buildDayRecap({ input, options, origin, env }) {
     }
 
     note = fetched
-      ? `Loaded live public GitHub events & pushed repos for @${handle} (${windowLabel}). Run dayrecap-scan.mjs locally to add private repos & AI sessions.`
+      ? usedAtomFallback
+        ? `Loaded live public GitHub activity via Atom feed for @${handle} (${windowLabel}). Run dayrecap-scan.mjs locally to add private repos & AI sessions.`
+        : `Loaded live public GitHub events & pushed repos for @${handle} (${windowLabel}). Run dayrecap-scan.mjs locally to add private repos & AI sessions.`
       : `GitHub API returned ${eventsRes.error || userRes.error || 'rate limit'} — built DayRecap outline for @${handle}.`;
   } else {
     // Custom pasted daily standup notes
