@@ -3095,6 +3095,9 @@ export function createStoryboardPlayer(canvas, opts = {}) {
     }
   }
 
+  let serverTtsAvailable = null;
+  let serverTtsProbePromise = null;
+
   function canFetchTts() {
     return (
       typeof window !== 'undefined' &&
@@ -3102,6 +3105,33 @@ export function createStoryboardPlayer(canvas, opts = {}) {
       audio &&
       typeof audio.decodeAudio === 'function'
     );
+  }
+
+  async function checkServerTtsAvailable() {
+    if (serverTtsAvailable !== null) return serverTtsAvailable;
+    if (serverTtsProbePromise) return serverTtsProbePromise;
+    serverTtsProbePromise = (async () => {
+      try {
+        const res = await fetch('/api/tts/status', { method: 'GET' });
+        if (!res.ok) {
+          serverTtsAvailable = true;
+          return true;
+        }
+        const data = await res.json().catch(() => null);
+        if (data && (data.ok === false || data.engine === 'browser-speech')) {
+          serverTtsAvailable = false;
+          return false;
+        }
+        serverTtsAvailable = true;
+        return true;
+      } catch {
+        serverTtsAvailable = true;
+        return true;
+      } finally {
+        serverTtsProbePromise = null;
+      }
+    })();
+    return serverTtsProbePromise;
   }
 
   async function fetchSceneVoice(text, voiceId, signal) {
@@ -3256,58 +3286,88 @@ export function createStoryboardPlayer(canvas, opts = {}) {
       return Promise.resolve();
     }
 
-    emitVoiceStatus({
-      state: 'loading',
-      engine: detectedEngine,
-      voice: voiceId,
-      loaded: loadedCount,
-      total: narrScenes.length,
-    });
+    if (serverTtsAvailable === false) {
+      ttsFallbackMode = true;
+      emitVoiceStatus({
+        state: 'fallback',
+        engine: 'browser-speech',
+        voice: voiceId,
+        loaded: 0,
+        total: narrScenes.length,
+      });
+      return Promise.resolve();
+    }
 
-    const tasks = narrScenes.map((sc) => {
-      if (sc._voiceBuffer) {
-        sc._voicePromise = Promise.resolve(sc._voiceBuffer);
-        return sc._voicePromise;
-      }
-      const p = fetchSceneVoice(sc.narration, voiceId, signal).then((res) => {
-        if (destroyed || gen !== voiceGeneration || res.aborted) return null;
-        if (res.buffer) {
-          applySceneVoiceBuffer(sc, res.buffer, res.engine);
-          detectedEngine = detectedEngine || res.engine;
-          loadedCount += 1;
-          emitVoiceStatus({
-            state: loadedCount >= narrScenes.length ? 'ready' : 'loading',
-            engine: detectedEngine || 'edge-tts',
-            voice: voiceId,
-            loaded: loadedCount,
-            total: narrScenes.length,
-          });
-          return res.buffer;
-        }
-        if (res.fallback) {
+    return (async () => {
+      if (serverTtsAvailable === null) {
+        const available = await checkServerTtsAvailable();
+        if (destroyed || gen !== voiceGeneration) return;
+        if (!available) {
           ttsFallbackMode = true;
-          if (controller && !controller.signal.aborted) {
-            try {
-              controller.abort();
-            } catch {
-              // Ignore
-            }
-          }
           emitVoiceStatus({
             state: 'fallback',
             engine: 'browser-speech',
             voice: voiceId,
-            loaded: loadedCount,
+            loaded: 0,
             total: narrScenes.length,
           });
+          return;
         }
-        return null;
-      });
-      sc._voicePromise = p;
-      return p;
-    });
+      }
 
-    return Promise.allSettled(tasks).then(() => {
+      emitVoiceStatus({
+        state: 'loading',
+        engine: detectedEngine,
+        voice: voiceId,
+        loaded: loadedCount,
+        total: narrScenes.length,
+      });
+
+      const tasks = narrScenes.map((sc) => {
+        if (sc._voiceBuffer) {
+          sc._voicePromise = Promise.resolve(sc._voiceBuffer);
+          return sc._voicePromise;
+        }
+        const p = fetchSceneVoice(sc.narration, voiceId, signal).then((res) => {
+          if (destroyed || gen !== voiceGeneration || res.aborted) return null;
+          if (res.buffer) {
+            applySceneVoiceBuffer(sc, res.buffer, res.engine);
+            detectedEngine = detectedEngine || res.engine;
+            loadedCount += 1;
+            emitVoiceStatus({
+              state: loadedCount >= narrScenes.length ? 'ready' : 'loading',
+              engine: detectedEngine || 'edge-tts',
+              voice: voiceId,
+              loaded: loadedCount,
+              total: narrScenes.length,
+            });
+            return res.buffer;
+          }
+          if (res.fallback) {
+            serverTtsAvailable = false;
+            ttsFallbackMode = true;
+            if (controller && !controller.signal.aborted) {
+              try {
+                controller.abort();
+              } catch {
+                // Ignore
+              }
+            }
+            emitVoiceStatus({
+              state: 'fallback',
+              engine: 'browser-speech',
+              voice: voiceId,
+              loaded: loadedCount,
+              total: narrScenes.length,
+            });
+          }
+          return null;
+        });
+        sc._voicePromise = p;
+        return p;
+      });
+
+      await Promise.allSettled(tasks);
       if (destroyed || gen !== voiceGeneration) return;
       if (loadedCount > 0 && !ttsFallbackMode) {
         emitVoiceStatus({
@@ -3327,7 +3387,7 @@ export function createStoryboardPlayer(canvas, opts = {}) {
           total: narrScenes.length,
         });
       }
-    });
+    })();
   }
 
   function speakScene(idx, offsetSec = 0) {

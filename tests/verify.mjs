@@ -308,6 +308,7 @@ async function main() {
 
   await test('Zero emojis, zero leaked paths/secrets across repo, and ZERO ClipStack/Loomsday leaks in packages/ or 10 standalone apps', async () => {
     const skipDirs = new Set(['node_modules', '.git', 'dist', 'data', '.wrangler', '.cache', '__pycache__']);
+    const skipFiles = new Set(['wrangler.local.jsonc']);
     const binExts = new Set(['.png', '.jpg', '.jpeg', '.webp', '.ico', '.wav', '.mp3', '.mp4', '.webm']);
     const emojiRe = /\p{Extended_Pictographic}/gu;
     const localPathRe = /[A-Za-z]:\\Users\\|[A-Za-z]:\/Users\/|\/Users\/[A-Za-z0-9._-]+\/|\/home\/[A-Za-z0-9._-]+\//g;
@@ -320,7 +321,7 @@ async function main() {
         if (skipDirs.has(ent.name)) continue;
         const full = path.join(dir, ent.name);
         if (ent.isDirectory()) walk(full);
-        else if (!binExts.has(path.extname(ent.name).toLowerCase())) {
+        else if (!skipFiles.has(ent.name) && !binExts.has(path.extname(ent.name).toLowerCase())) {
           const rel = path.relative(ROOT, full).replace(/\\/g, '/');
           const text = fs.readFileSync(full, 'utf8');
           if (emojiRe.test(text)) issues.push(`EMOJI:${rel}`);

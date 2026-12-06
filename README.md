@@ -1,6 +1,8 @@
 # Loomsday — It's like Doomsday for Loom.
 
-A private, zero-dependency monorepo containing **10 completely independent 1:1 standalone web apps** (`apps/vibedrop` .. `apps/tldrreel`) plus a separate **11th Loomsday Directory app** (`apps/loomsday` on `:4180`), sharing four modular internal packages (`packages/core`, `packages/player`, `packages/ui`, and `packages/skill-engine`).
+An open-source, zero-dependency monorepo containing **10 completely independent 1:1 standalone web apps** (`apps/vibedrop` .. `apps/tldrreel`) plus a separate **11th Loomsday Directory app** (`apps/loomsday` on `:4180`), sharing four modular internal packages (`packages/core`, `packages/player`, `packages/ui`, and `packages/skill-engine`).
+
+Live portal: [https://loomsday.nubs.site](https://loomsday.nubs.site) · Universal Agent Skill: [https://loomsday.nubs.site/SKILL.md](https://loomsday.nubs.site/SKILL.md)
 
 Each of the 10 standalone apps boots directly at `/` as its own native 1:1 developer interface with ZERO directory/hub chrome, its own port, bespoke monochrome favicon & 1200x630 OpenGraph image, live data fetchers, real website screenshots & GitHub avatars, 60fps Canvas video preview with neural voiceover (`Andrew`, `Brian`, `Steffan`, `Emma`, `Guy`) + procedural Web Audio SFX, WebM video export (with baked voiceover + ducked bed), high-DPI PNG card/receipt exporter, persistent `/share/:id` links, and self-contained hardware-detecting `SKILL.md` agent skill.
 

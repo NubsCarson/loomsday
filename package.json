@@ -2,7 +2,8 @@
   "name": "loomsday-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Loomsday — It's like Doomsday for Loom. Private monorepo of 10 standalone developer video and VibeStack studios plus the Loomsday directory.",
+  "description": "Loomsday — It's like Doomsday for Loom. Open-source monorepo of 10 standalone developer video and VibeStack studios plus the Loomsday directory.",
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "packages/*",
