@@ -21,6 +21,8 @@ Bundled executable assets in `skills/`:
 
 ## Step 1: Probe Hardware, Toolchain, and Agent Host
 
+If `skills/probe.mjs` is not already in your working directory, download the bundled helpers from the same origin where you read this `SKILL.md` (`<origin>/skills/probe.mjs`, `<origin>/skills/media-fetch.mjs`, `<origin>/skills/voice-auto.py`, `<origin>/skills/sfx.mjs`, `<origin>/skills/stage-template.tsx`, and the matching `<origin>/skills/<recipe>.md`) into `./skills/` first.
+
 Always run the environment probe first so every downstream step picks the right voice backend, encoder, concurrency, and minimal install path:
 
 ```bash

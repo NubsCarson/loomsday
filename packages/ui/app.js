@@ -358,7 +358,9 @@ function closePopover(popoverEl) {
 function buildOneLineSkillCommand(tool, input) {
   const origin = window.location.origin;
   const safeInput = String(input || tool.placeholder || '').trim();
-  return `Read ${origin}/SKILL.md, run probe.mjs --json to adapt to my hardware, and run ${tool.name} for: ${safeInput}`;
+  return safeInput
+    ? `Read ${origin}/SKILL.md and follow it for ${safeInput}`
+    : `Read ${origin}/SKILL.md and follow it.`;
 }
 
 function buildFallbackPrompt(tool, storyboard) {
@@ -1530,7 +1532,7 @@ function renderSecondaryTabContent(tool, sb) {
     if (state.activeTab === 'launchcut') {
       const chainText =
         raw.launchcutPrompt ||
-        `After pnpm check passes and your verified app is running locally, read ${window.location.origin}/skills/launchcut.md and ${window.location.origin}/skills/general.md, run probe.mjs --json, capture the live verified UI at DPR=2, and render a 35s 16:9 + 9:16 LaunchCut promo video for: ${sb?.input || state.input}`;
+        `After pnpm check passes, read ${window.location.origin}/skills/launchcut.md and follow it for ${sb?.input || state.input}`;
       return renderCodePanel('Chained LaunchCut Promo Spec', chainText, 'Copy LaunchCut Prompt');
     }
   }

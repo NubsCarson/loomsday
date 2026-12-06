@@ -981,9 +981,12 @@ function buildSkillArtifacts({ toolId, input, origin, agentPrompt, extra = {} })
   const masterSkillUrl = `${safeOrigin}/SKILL.md`;
   const skillUrl = `${safeOrigin}/skills/${toolId}.md`;
   const generalSkillUrl = `${safeOrigin}/skills/general.md`;
+  const cleanIn = cleanText(input, 120);
   const oneLineCommand =
     extra.oneLineCommand ||
-    `Read ${masterSkillUrl}, run probe.mjs --json to match my hardware, and render ${tool.name} for "${cleanText(input, 120)}".`;
+    (cleanIn
+      ? `Read ${masterSkillUrl} and follow it for ${cleanIn}`
+      : `Read ${masterSkillUrl} and follow it.`);
 
   return {
     vibestackSpec: extra.vibestackSpec || null,
@@ -1377,7 +1380,7 @@ async function buildVibeDrop({ input, options, origin }) {
     ...(launchcutPrompt ? ['', '3. Launch Video:', launchcutPrompt] : []),
   ].join('\n');
 
-  const oneLineCommand = `Read https://vibestack.fun/SKILL.md and ${safeOrigin}/SKILL.md, scaffold ${slug}, implement "${idea}", and pass pnpm check.`;
+  const oneLineCommand = `Read ${safeOrigin}/SKILL.md and follow it for ${idea}`;
 
   return {
     tool: tool.id,
@@ -1905,15 +1908,14 @@ async function buildLaunchCut({ input, options, origin }) {
   ];
 
   const totalSec = Math.round(scenes.reduce((sum, s) => sum + s.durationSec, 0));
+  const skillRoot = String(origin || 'http://127.0.0.1:4183').replace(/\/+$/, '');
   const agentPrompt = [
-    `Render a crisp ${totalSec}s LaunchCut product video for ${page.url}.`,
+    `Read ${skillRoot}/SKILL.md and follow it for ${page.url}.`,
+    '',
+    `Target runtime: ${totalSec}s | Aspect: ${aspect}`,
     `Headline: "${heroHeading}" | Primary CTA: "${primaryCta}"`,
     `Summary: "${subCopy}"`,
     `Highlights: ${featureHeadings.join(' | ') || 'Hero + Core Flow'}`,
-    '',
-    `Follow ${String(origin || 'http://127.0.0.1:4183').replace(/\/+$/, '')}/SKILL.md:`,
-    '- Capture REAL live screens via media-fetch.mjs / Playwright at DPR=2 (zero wireframe mockups).',
-    '- Keep voiceover conversational and punchy (8-14 words per beat), calm camera pushes, 16:9 + 9:16 MP4.',
   ].join('\n');
 
   return {

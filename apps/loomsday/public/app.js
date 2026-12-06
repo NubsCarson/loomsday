@@ -213,10 +213,10 @@ function buildOneLineCommand() {
   const raw = (launcherInput?.value || '').trim();
   if (raw) {
     const slug = detectToolForInput(raw);
-    const tool = getTool(slug);
-    return `Read ${origin}/SKILL.md and ${origin}/skills/${slug}.md, run skills/probe.mjs --json and skills/media-fetch.mjs for real assets, and render ${tool?.name || slug} for "${raw}".`;
+    const appUrl = getAppBaseUrl(slug);
+    return `Read ${appUrl}/SKILL.md and follow it for ${raw}`;
   }
-  return `Read ${origin}/SKILL.md, run skills/probe.mjs --json to match my hardware, fetch real visuals via skills/media-fetch.mjs, and render a verified 16:9 + 9:16 studio video.`;
+  return `Read ${origin}/SKILL.md and follow it.`;
 }
 
 const SKILL_TABS = {
