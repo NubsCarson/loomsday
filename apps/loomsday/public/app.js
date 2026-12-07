@@ -619,6 +619,44 @@ openSkillBtn?.addEventListener('click', () => openSkillModal('command'));
 bannerSkillBtn?.addEventListener('click', () => openSkillModal('general'));
 closeSkillBtn?.addEventListener('click', () => skillDialog?.close());
 runAgentBtn?.addEventListener('click', () => openDirAgentModal());
+document.getElementById('hero-agent-btn')?.addEventListener('click', () => openDirAgentModal());
+document.getElementById('nav-agents-btn')?.addEventListener('click', () => openDirAgentModal());
+
+// ObsidianUI hero cursor spotlight (RAF-throttled) + keyboard shortcut
+const heroStage = document.getElementById('obs-hero-stage');
+if (heroStage && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let rafId = null;
+  let lastPt = { x: 0, y: 0 };
+  heroStage.addEventListener('pointermove', (ev) => {
+    lastPt = { x: ev.clientX, y: ev.clientY };
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      const r = heroStage.getBoundingClientRect();
+      heroStage.style.setProperty('--mouse-x', `${(lastPt.x - r.left).toFixed(1)}px`);
+      heroStage.style.setProperty('--mouse-y', `${(lastPt.y - r.top).toFixed(1)}px`);
+    });
+  });
+}
+
+window.addEventListener('keydown', (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key === '/') {
+    ev.preventDefault();
+    launcherInput?.focus();
+  }
+});
+
+// Render ObsidianUI StatusBars operational ticks
+const statusBarsEl = document.getElementById('obs-status-bars');
+if (statusBarsEl) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < 48; i += 1) {
+    const tick = document.createElement('span');
+    tick.className = 'obs-status-tick' + (i === 19 ? ' is-deg' : '');
+    frag.appendChild(tick);
+  }
+  statusBarsEl.appendChild(frag);
+}
 
 copyCommandBtn?.addEventListener('click', () => {
   copyText(buildOneLineCommand(), 'Agent command copied');

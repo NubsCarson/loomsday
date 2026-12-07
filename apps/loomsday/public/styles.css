@@ -2,18 +2,23 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f8f8f7, #0e0e0e);
-  --surface: light-dark(#ffffff, #141416);
-  --surface-alt: light-dark(#f2f2f0, #1a1a1d);
-  --border: light-dark(#e2e2e0, #26262a);
-  --border-strong: light-dark(#cfcfcc, #3a3a40);
+  --site-chrome: light-dark(#f5f5f5, #0f0f0f);
+  --bg: light-dark(#ffffff, #000000);
+  --surface: light-dark(#f8f8fa, #141416);
+  --surface-alt: light-dark(#f1f1f4, #1b1b1f);
+  --showcase-card: light-dark(#f5f5f7, #171717);
+  --showcase-badge: light-dark(#e7e7ec, #323236);
+  --border: light-dark(rgba(17, 17, 19, 0.1), rgba(255, 255, 255, 0.1));
+  --border-strong: light-dark(rgba(17, 17, 19, 0.2), rgba(255, 255, 255, 0.2));
   --text: light-dark(#111113, #f5f5f7);
   --muted: light-dark(#58585f, #9c9ca6);
   --subtle: light-dark(#767680, #767681);
-  --btn-primary-bg: light-dark(#111113, #f5f5f7);
-  --btn-primary-fg: light-dark(#fafafa, #0e0e0e);
-  --shadow: light-dark(0 12px 32px rgba(0, 0, 0, 0.08), 0 18px 44px rgba(0, 0, 0, 0.55));
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  --btn-primary-bg: light-dark(#27272a, #3f3f46);
+  --btn-primary-fg: #ffffff;
+  --obsidian-status-up: light-dark(oklch(0.62 0.17 152), oklch(0.72 0.15 152));
+  --obsidian-status-degraded: light-dark(oklch(0.75 0.15 78), oklch(0.82 0.14 80));
+  --shadow: light-dark(0 12px 32px rgba(0, 0, 0, 0.08), 0 18px 48px rgba(0, 0, 0, 0.65));
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
@@ -79,14 +84,13 @@ input {
   flex-shrink: 0;
 }
 
-/* Topbar */
+/* ObsidianUI Sculpted Topbar */
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--site-chrome);
 }
 
 .topbar-inner {
@@ -102,12 +106,6 @@ input {
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-
-.brand-logo {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
 }
 
 .brand-name {
@@ -132,7 +130,6 @@ input {
   gap: 8px;
 }
 
-/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -140,13 +137,13 @@ input {
   gap: 7px;
   height: 36px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid transparent;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
 }
 
 .btn-sm {
@@ -161,7 +158,7 @@ input {
 }
 
 .btn-primary:hover {
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .btn-secondary {
@@ -181,7 +178,7 @@ input {
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -194,15 +191,6 @@ input {
   background: var(--surface-alt);
 }
 
-/* Main */
-.main-shell {
-  padding-top: 48px;
-  padding-bottom: 64px;
-  display: flex;
-  flex-direction: column;
-  gap: 44px;
-}
-
 .kicker {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -211,47 +199,571 @@ input {
   color: var(--muted);
 }
 
-/* Hero + Launcher */
-.hero {
+.brand-logo-frame {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: light-dark(#ffffff, linear-gradient(145deg, #27272a, #09090b));
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 light-dark(rgba(255,255,255,0.9), rgba(255,255,255,0.2));
+}
+
+.brand-logo {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.obs-nav-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: 13px;
+  background: light-dark(#eaecef, #080809);
+  border: 1px solid var(--border);
+}
+
+.obs-nav-link {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 540;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.obs-nav-link:hover {
+  color: var(--text);
+}
+
+.obs-nav-link.is-active {
+  background: light-dark(#ffffff, #17171a);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.obs-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: light-dark(rgba(0,0,0,0.03), rgba(255,255,255,0.04));
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.obs-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--obsidian-status-up);
+  box-shadow: 0 0 8px var(--obsidian-status-up);
+  flex-shrink: 0;
+}
+
+/* Main */
+.main-shell {
+  padding-top: 0;
+  padding-bottom: 64px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 820px;
+  gap: 32px;
+}
+
+.main-content {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* ObsidianUI Recessed Rounded-[32px] Hero Stage */
+.obs-hero-outer {
+  padding: 12px 14px 4px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.obs-hero-stage {
+  position: relative;
+  min-height: 560px;
+  width: 100%;
+  border-radius: 30px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(600px circle at var(--mouse-x, 30%) var(--mouse-y, 35%), light-dark(rgba(0,0,0,0.03), rgba(255,255,255,0.045)), transparent 45%),
+    light-dark(
+      linear-gradient(to bottom, #ffffff 0%, #f9fafb 55%, #f2f3f6 100%),
+      linear-gradient(to bottom, #000000 0%, #0c0c0e 52%, #121215 100%)
+    );
+  box-shadow: var(--shadow);
+  padding: 36px 48px 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+}
+
+.obs-hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: linear-gradient(90deg, currentColor 1px, transparent 1px);
+  background-size: 80px 100%;
+}
+
+.obs-hero-watermark {
+  position: absolute;
+  left: 50%;
+  bottom: -36px;
+  transform: translateX(-50%);
+  font-size: clamp(110px, 16vw, 210px);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  color: light-dark(rgba(0,0,0,0.035), rgba(255,255,255,0.03));
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.obs-sponsor-pill {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: light-dark(rgba(0,0,0,0.04), rgba(255,255,255,0.05));
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--text);
+  box-shadow: inset 0 1px 0 light-dark(rgba(255,255,255,0.7), rgba(255,255,255,0.09));
+}
+
+.obs-sponsor-pill:hover {
+  border-color: var(--border-strong);
+}
+
+.obs-sponsor-arrow {
+  font-family: var(--font-mono);
+  color: var(--muted);
+}
+
+.obs-hero-cols {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1120px;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 44px;
+  align-items: center;
+}
+
+.obs-hero-left,
+.obs-hero-right {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.obs-weekly-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  padding: 5px 12px 5px 7px;
+  border-radius: 999px;
+  background: light-dark(rgba(0,0,0,0.04), rgba(255,255,255,0.045));
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.obs-weekly-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, #f59e0b, #d97706);
+  color: #09090b;
+  font-weight: 800;
+  font-size: 10.5px;
+  display: grid;
+  place-items: center;
 }
 
 .hero-title {
   margin: 0;
-  font-size: clamp(30px, 5vw, 48px);
-  line-height: 1.08;
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  font-size: clamp(44px, 6vw, 76px);
+  line-height: 1.03;
+  font-weight: 760;
+  letter-spacing: -0.055em;
+  background: light-dark(
+    linear-gradient(to bottom, #09090b 0%, #27272a 60%, #52525b 100%),
+    linear-gradient(to bottom, #ffffff 0%, #e4e4e7 58%, #9ca3af 100%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.hero-title span {
+.obs-stack-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.obs-avatar-stack {
+  display: flex;
+  align-items: center;
+}
+
+.obs-avatar-chip {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  margin-left: -8px;
+}
+
+.obs-avatar-chip:first-child {
+  margin-left: 0;
+}
+
+.obs-stack-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.obs-stack-copy strong {
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.obs-stack-copy span {
+  font-size: 12px;
   color: var(--muted);
+}
+
+.obs-spec-bullets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.obs-spec-bullets span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.obs-spec-bullets i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--subtle);
+  display: inline-block;
 }
 
 .hero-sub {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 16.5px;
+  line-height: 1.58;
   color: var(--muted);
-  max-width: 660px;
 }
 
-.launcher-bar {
-  margin-top: 6px;
+/* ObsidianUI RaisedButton */
+.obs-raised-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid light-dark(rgba(0,0,0,0.2), rgba(255,255,255,0.22));
+  box-shadow: 0 6px 18px light-dark(rgba(0,0,0,0.12), rgba(0,0,0,0.55)), inset 0 1px 0 rgba(255,255,255,0.38);
+  transition: transform 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+}
+
+.obs-raised-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.22), transparent 55%);
+  pointer-events: none;
+}
+
+.obs-raised-btn:active {
+  transform: scale(0.97);
+}
+
+/* ObsidianUI GlassSearchBar */
+.obs-glass-search {
+  padding: 6px;
+  border-radius: 20px;
+  background: light-dark(rgba(0,0,0,0.035), rgba(255,255,255,0.045));
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+}
+
+.obs-glass-search:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 2px light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.08));
+}
+
+.obs-glass-core {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 14px;
+  background: light-dark(#ffffff, #060607);
   border: 1px solid var(--border);
-  background: var(--surface);
 }
 
-.launcher-bar:focus-within {
+.obs-kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--subtle);
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.obs-hero-cta-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.obs-hero-cta-row .obs-raised-btn {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 13.5px;
+}
+
+/* ObsidianUI DiscoverButton */
+.obs-discover-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  border-radius: 999px;
+  background: light-dark(#171717, rgba(237,237,237,0.92));
+  color: light-dark(#ffffff, #171717);
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 640;
+  white-space: nowrap;
+}
+
+.obs-discover-fill {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 38px;
+  border-radius: 999px;
+  background: light-dark(#3f3f46, #171717);
+  transition: width 360ms cubic-bezier(0.65, 0, 0.076, 1);
+}
+
+.obs-discover-icon {
+  position: relative;
+  z-index: 1;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #ffffff;
+  transition: transform 360ms cubic-bezier(0.65, 0, 0.076, 1);
+}
+
+.obs-discover-text {
+  position: relative;
+  z-index: 1;
+  padding: 0 18px 0 8px;
+  transition: color 260ms ease;
+}
+
+.obs-discover-btn:hover .obs-discover-fill,
+.obs-discover-btn:focus-visible .obs-discover-fill {
+  width: calc(100% - 4px);
+}
+
+.obs-discover-btn:hover .obs-discover-icon {
+  transform: translateX(4px);
+}
+
+.obs-discover-btn:hover .obs-discover-text {
+  color: #ffffff;
+}
+
+/* ObsidianUI StatusBars Card */
+.obs-status-card {
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--showcase-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.obs-status-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.obs-status-card-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+}
+
+.obs-status-card-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.obs-status-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--obsidian-status-up);
+}
+
+.obs-status-bars {
+  display: grid;
+  grid-template-columns: repeat(48, minmax(0, 1fr));
+  gap: 4px;
+  height: 28px;
+  align-items: end;
+}
+
+.obs-status-tick {
+  height: 100%;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--obsidian-status-up) 76%, transparent);
+}
+
+.obs-status-tick.is-deg {
+  height: 76%;
+  background: var(--obsidian-status-degraded);
+}
+
+/* Bento Studio Cards (ObsidianUI components-grid.css) */
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.app-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background: var(--showcase-card);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.app-card:hover {
   border-color: var(--border-strong);
+  background: var(--surface-alt);
+  transform: translateY(-2px);
+}
+
+.app-card-cat {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--showcase-badge);
+  padding: 3px 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.skill-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 26px;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: var(--showcase-card);
+}
+
+@media (max-width: 1040px) {
+  .obs-hero-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .apps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .obs-nav-tray,
+  .obs-status-pill,
+  .obs-gh-btn {
+    display: none;
+  }
+  .obs-hero-stage {
+    padding: 28px 20px 56px;
+    border-radius: 22px;
+  }
+  .obs-glass-core {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .apps-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .obs-status-bars {
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+  }
 }
 
 .launcher-field {

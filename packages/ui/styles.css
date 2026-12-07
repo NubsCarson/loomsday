@@ -3014,6 +3014,176 @@ dialog:modal {
   }
 }
 
+/* ============================================================================
+   OBSIDIANUI SYSTEM ELEVATION LAYER (All 11 Standalone Studios)
+   Preserves each studio's signature accent & skin while upgrading chrome,
+   tactile RaisedButton bevels, GlassSearchBar composers, and recessed stages.
+   ============================================================================ */
+:root {
+  --bg-dark: #000000;
+  --surface-dark: #111113;
+  --surface-2-dark: #17171a;
+  --surface-3-dark: #1f1f24;
+  --border-dark: rgba(255, 255, 255, 0.1);
+  --border-strong-dark: rgba(255, 255, 255, 0.2);
+}
+
+.ws-topbar {
+  background: light-dark(#f6f6f8, #0f0f0f);
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 -1px 0 light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04));
+}
+
+.skin-subbar {
+  background: light-dark(#fafafc, #0a0a0c);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Tactile ObsidianUI RaisedButton specular bevel on all studio primary buttons */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--skin-primary-btn-bg) 72%, #ffffff 28%);
+  box-shadow:
+    0 6px 18px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.48)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  transition: transform 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+}
+
+.btn-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), transparent 54%);
+  pointer-events: none;
+}
+
+.btn-primary:active {
+  transform: scale(0.97);
+}
+
+.split-btn-group .btn-primary {
+  border-radius: 0;
+}
+
+.split-btn-group .split-btn-main {
+  border-radius: 11px 0 0 11px;
+}
+
+.split-btn-group .split-btn-caret {
+  border-radius: 0 11px 11px 0;
+}
+
+/* ObsidianUI Glass-Shell Composer Card */
+.composer-card {
+  border-radius: 22px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(520px circle at 10% 0%, color-mix(in srgb, var(--skin-highlight) 8%, transparent), transparent 60%),
+    light-dark(#ffffff, #111114);
+  box-shadow:
+    0 10px 30px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.45)),
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.06));
+}
+
+.composer-input-wrap .input-box,
+.composer-input-wrap textarea,
+.composer-input-wrap input[type="text"],
+.composer-input-wrap input[type="url"] {
+  border-radius: 14px;
+  background: light-dark(#f8f8fb, #060608);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.55));
+}
+
+.composer-input-wrap .input-box:focus,
+.composer-input-wrap textarea:focus,
+.composer-input-wrap input[type="text"]:focus,
+.composer-input-wrap input[type="url"]:focus {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--skin-highlight) 18%, transparent);
+}
+
+/* ObsidianUI Recessed Rounded-[24px] Video Stage with 80px Hairline Grid */
+.stage-card {
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: light-dark(#ffffff, #121215);
+  box-shadow:
+    0 18px 50px light-dark(rgba(0, 0, 0, 0.07), rgba(0, 0, 0, 0.62)),
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.06));
+}
+
+.stage-topbar {
+  background: light-dark(#f7f7fa, #16161a);
+  padding: 12px 16px;
+}
+
+.player-stage {
+  background:
+    radial-gradient(620px circle at 50% 18%, color-mix(in srgb, var(--skin-highlight) 11%, transparent), transparent 58%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, #000000 0%, #0b0b0e 55%, #111114 100%);
+  background-size: 100% 100%, 80px 100%, 100% 100%;
+  padding: 20px;
+}
+
+.player-frame {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.player-transport {
+  background: light-dark(#fafafc, #101013);
+  padding: 12px 16px;
+}
+
+/* ObsidianUI Bento Surface Elevation for Panels, Beats, Metrics & Dialogs */
+.panel-card,
+.metric-card,
+.share-banner {
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: light-dark(#ffffff, #151518);
+  box-shadow: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.05));
+}
+
+.beat-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: light-dark(#f7f7fa, #17171b);
+  transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+}
+
+.beat-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.cs-dialog {
+  border-radius: 24px;
+  border: 1px solid var(--border-strong);
+  background: light-dark(#ffffff, #111114);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.08));
+}
+
+.wiz-choice {
+  border-radius: 16px;
+  background: light-dark(#f6f6f9, #17171b);
+}
+
+.wiz-detail-card {
+  border-radius: 16px;
+  background: light-dark(#f6f6f9, #17171b);
+}
+
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *,

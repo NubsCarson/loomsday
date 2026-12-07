@@ -40,22 +40,32 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="/" aria-label="Loomsday">
-        <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="60" height="60" rx="14" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.2"/>
-          <rect x="12" y="14" width="40" height="36" rx="6" stroke="currentColor" stroke-opacity="0.45" stroke-width="2.2"/>
-          <path d="M18 14V50M46 14V50" stroke="currentColor" stroke-opacity="0.22" stroke-width="2"/>
-          <path d="M12 23H18M12 32H18M12 41H18M46 23H52M46 32H52M46 41H52" stroke="currentColor" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>
-          <path d="M27.5 22.5L40 32L27.5 41.5V22.5Z" fill="currentColor"/>
-        </svg>
+        <span class="brand-logo-frame">
+          <svg class="brand-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.28" stroke-width="2.2"/>
+            <rect x="12" y="14" width="40" height="36" rx="6" stroke="currentColor" stroke-opacity="0.45" stroke-width="2.2"/>
+            <path d="M18 14V50M46 14V50" stroke="currentColor" stroke-opacity="0.22" stroke-width="2"/>
+            <path d="M12 23H18M12 32H18M12 41H18M46 23H52M46 32H52M46 41H52" stroke="currentColor" stroke-opacity="0.4" stroke-width="2" stroke-linecap="round"/>
+            <path d="M27.5 22.5L40 32L27.5 41.5V22.5Z" fill="currentColor"/>
+          </svg>
+        </span>
         <span class="brand-name">Loomsday</span>
         <span class="brand-badge">11 Studios</span>
       </a>
 
+      <nav class="obs-nav-tray" aria-label="Directory navigation">
+        <a class="obs-nav-link is-active" href="#directory-heading">Studios</a>
+        <a class="obs-nav-link" href="/dayrecap" target="_blank" rel="noopener noreferrer">DayRecap</a>
+        <button type="button" class="obs-nav-link" id="nav-agents-btn">Agents</button>
+        <button type="button" class="obs-nav-link" id="open-skill-btn">SKILL.md</button>
+      </nav>
+
       <div class="topbar-actions">
-        <button type="button" class="btn btn-secondary" id="open-skill-btn">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>
-          <span>Universal Skill</span>
-        </button>
+        <span class="obs-status-pill" title="All 12 edge workers and Studio AI voice operational">
+          <span class="obs-status-dot" aria-hidden="true"></span>
+          <span>12 Live · Aura-2</span>
+        </span>
+        <a class="btn btn-secondary btn-sm obs-gh-btn" href="https://github.com/NubsCarson/loomsday" target="_blank" rel="noopener noreferrer">GitHub</a>
         <button type="button" class="icon-btn" id="theme-trigger" popovertarget="theme-popover" aria-label="Change color theme" title="Appearance">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
@@ -63,70 +73,132 @@
     </div>
   </header>
 
-  <main class="container main-shell">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="kicker">11 STANDALONE STUDIOS · UNIVERSAL SKILL.MD</div>
-      <h1 id="hero-title" class="hero-title">It's like Doomsday for Loom.</h1>
-      <p class="hero-sub">
-        Drop a link or idea. Skip the 4-minute screen recording — launch 11 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.
-      </p>
+  <main class="main-shell">
+    <section class="obs-hero-outer" aria-labelledby="hero-title">
+      <div class="obs-hero-stage" id="obs-hero-stage">
+        <div class="obs-hero-grid" aria-hidden="true"></div>
+        <div class="obs-hero-watermark" aria-hidden="true">Loomsday</div>
 
-      <form id="launcher-form" class="launcher-bar" autocomplete="off">
-        <label class="sr-only" for="launcher-input">Paste a GitHub repo, PR, website URL, topic, or app idea</label>
-        <div class="launcher-field">
-          <svg class="icon launcher-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input
-            id="launcher-input"
-            class="launcher-input"
-            type="text"
-            placeholder="Paste a repo (NubsCarson/meatproxy), PR URL, website, topic, or app idea..."
-            spellcheck="false"
-          >
-        </div>
-        <div class="launcher-controls">
-          <span id="detected-pill" class="detected-pill" aria-live="polite">VibeDrop</span>
-          <button type="submit" class="btn btn-primary" id="launcher-submit">
-            <span id="launcher-submit-label">Open VibeDrop</span>
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-          </button>
-        </div>
-      </form>
+        <a class="obs-sponsor-pill" href="/dayrecap" target="_blank" rel="noopener noreferrer">
+          <span>New: DayRecap #11 + Cloudflare Aura-2 Studio Voices</span>
+          <span class="obs-sponsor-arrow" aria-hidden="true">-&gt;</span>
+        </a>
 
-      <div class="sample-row" aria-label="Quick examples">
-        <span class="sample-label">Try:</span>
-        <button type="button" class="sample-chip" data-sample="NubsCarson/meatproxy">NubsCarson/meatproxy</button>
-        <button type="button" class="sample-chip" data-sample="https://meatproxy.help">meatproxy.help</button>
-        <button type="button" class="sample-chip" data-sample="Why airplanes actually stay in the air">Why airplanes stay in the air</button>
-        <button type="button" class="sample-chip" data-sample="NubsCarson">NubsCarson</button>
-        <button type="button" class="sample-chip" data-sample="today @NubsCarson">Today's DayRecap</button>
+        <div class="obs-hero-cols">
+          <div class="obs-hero-left">
+            <div class="obs-weekly-badge">
+              <span class="obs-weekly-dot">11</span>
+              <span>Standalone Studios · Universal SKILL.md</span>
+            </div>
+            <h1 id="hero-title" class="hero-title">Doomsday<br>for Loom.</h1>
+            <div class="obs-stack-row">
+              <div class="obs-avatar-stack" aria-hidden="true">
+                <span class="obs-avatar-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
+                <span class="obs-avatar-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h10M4 18h14"/></svg></span>
+                <span class="obs-avatar-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+                <span class="obs-avatar-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></span>
+              </div>
+              <div class="obs-stack-copy">
+                <strong>11 Live Standalone Origins</strong>
+                <span>Each studio ships its own skin, voice &amp; SKILL.md</span>
+              </div>
+            </div>
+            <div class="obs-spec-bullets">
+              <span><i></i>Studio AI Voice</span>
+              <span><i></i>Option B Wizard</span>
+              <span><i></i>Zero Setup WebM</span>
+            </div>
+          </div>
+
+          <div class="obs-hero-right">
+            <p class="hero-sub">
+              Drop a link or idea. Skip the 4-minute screen recording — launch 11 standalone studios with neural voiceover, real screenshots, and one hardware-detecting SKILL.md.
+            </p>
+
+            <form id="launcher-form" class="launcher-bar obs-glass-search" autocomplete="off">
+              <div class="obs-glass-core">
+                <label class="sr-only" for="launcher-input">Paste a GitHub repo, PR, website URL, topic, or app idea</label>
+                <div class="launcher-field">
+                  <svg class="icon launcher-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <input
+                    id="launcher-input"
+                    class="launcher-input"
+                    type="text"
+                    placeholder="Paste repo, PR, website, or idea..."
+                    spellcheck="false"
+                  >
+                  <kbd class="obs-kbd" title="Focus search (Ctrl+/)">/</kbd>
+                </div>
+                <div class="launcher-controls">
+                  <span id="detected-pill" class="detected-pill" aria-live="polite">VibeDrop</span>
+                  <button type="submit" class="btn btn-primary obs-raised-btn" id="launcher-submit">
+                    <span id="launcher-submit-label">Open VibeDrop</span>
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div class="obs-hero-cta-row">
+              <button type="button" class="btn btn-primary obs-raised-btn" id="hero-agent-btn">Make Studio Video</button>
+              <a class="obs-discover-btn" href="#directory-heading">
+                <span class="obs-discover-fill" aria-hidden="true"></span>
+                <span class="obs-discover-icon" aria-hidden="true">-&gt;</span>
+                <span class="obs-discover-text">Browse 11 studios</span>
+              </a>
+            </div>
+
+            <div class="sample-row" aria-label="Quick examples">
+              <span class="sample-label">Try:</span>
+              <button type="button" class="sample-chip" data-sample="NubsCarson/meatproxy">NubsCarson/meatproxy</button>
+              <button type="button" class="sample-chip" data-sample="https://meatproxy.help">meatproxy.help</button>
+              <button type="button" class="sample-chip" data-sample="Why airplanes actually stay in the air">Why airplanes stay in the air</button>
+              <button type="button" class="sample-chip" data-sample="NubsCarson">NubsCarson</button>
+              <button type="button" class="sample-chip" data-sample="today @NubsCarson">Today's DayRecap</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="directory-section" aria-labelledby="directory-heading">
-      <div class="section-head">
-        <div>
-          <h2 id="directory-heading" class="section-title">Standalone Apps</h2>
-          <p class="section-sub">Each app runs on its own origin with its own native interface, favicon, and standalone SKILL.md.</p>
+    <div class="container main-content">
+      <section class="obs-status-card" aria-label="Live edge status">
+        <div class="obs-status-card-top">
+          <div>
+            <strong class="obs-status-card-title">12 Edge Workers + Deepgram Aura-2 Neural Voice</strong>
+            <span class="obs-status-card-sub">Every standalone studio runs on Cloudflare Workers with /.well-known/agent-skills discovery.</span>
+          </div>
+          <span class="obs-status-up"><span class="obs-status-dot" aria-hidden="true"></span>Operational · 99.98%</span>
         </div>
-        <span class="count-pill" id="app-count-pill">11 apps</span>
-      </div>
-      <div id="apps-grid" class="apps-grid"></div>
-    </section>
+        <div class="obs-status-bars" id="obs-status-bars" aria-hidden="true"></div>
+      </section>
 
-    <section class="skill-banner" aria-labelledby="skill-banner-title">
-      <div class="skill-banner-copy">
-        <div class="kicker">UNIVERSAL HARDWARE-ADAPTIVE SKILL</div>
-        <h2 id="skill-banner-title" class="skill-banner-title">One SKILL.md for Antigravity, Claude Code, Codex, Grok Bot, Hermes, and OpenClaw</h2>
-        <p class="skill-banner-sub">
-          Launch straight into your coding agent or paste one line. The skill automatically detects your hardware, captures real screenshots and icons, voices every scene, and renders a verified 16:9 and 9:16 video locally.
-        </p>
-      </div>
-      <div class="skill-banner-actions">
-        <button type="button" class="btn btn-primary" id="run-agent-btn">Run in Agent</button>
-        <button type="button" class="btn btn-secondary" id="copy-command-btn">Copy Command</button>
-        <button type="button" class="btn btn-secondary" id="banner-skill-btn">Inspect Skill</button>
-      </div>
-    </section>
+      <section class="directory-section" aria-labelledby="directory-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="directory-heading" class="section-title">Standalone Apps</h2>
+            <p class="section-sub">Each app runs on its own origin with its own native interface, iconic video theme, favicon, and standalone SKILL.md.</p>
+          </div>
+          <span class="count-pill" id="app-count-pill">11 apps</span>
+        </div>
+        <div id="apps-grid" class="apps-grid"></div>
+      </section>
+
+      <section class="skill-banner" aria-labelledby="skill-banner-title">
+        <div class="skill-banner-copy">
+          <div class="kicker">UNIVERSAL HARDWARE-ADAPTIVE SKILL</div>
+          <h2 id="skill-banner-title" class="skill-banner-title">One SKILL.md for Antigravity, Claude Code, Codex, Grok Bot, Hermes, and OpenClaw</h2>
+          <p class="skill-banner-sub">
+            Launch straight into your coding agent or paste one line. The skill automatically detects your hardware, captures real screenshots and icons, voices every scene, and renders a verified 16:9 and 9:16 video locally.
+          </p>
+        </div>
+        <div class="skill-banner-actions">
+          <button type="button" class="btn btn-primary obs-raised-btn" id="run-agent-btn">Run in Agent</button>
+          <button type="button" class="btn btn-secondary" id="copy-command-btn">Copy Command</button>
+          <button type="button" class="btn btn-secondary" id="banner-skill-btn">Inspect Skill</button>
+        </div>
+      </section>
+    </div>
   </main>
 
   <footer class="footer">
