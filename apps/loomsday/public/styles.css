@@ -411,10 +411,10 @@ input {
 
 .hero-title {
   margin: 0;
-  font-size: clamp(44px, 6vw, 76px);
-  line-height: 1.03;
+  font-size: clamp(36px, 4.7vw, 62px);
+  line-height: 1.05;
   font-weight: 760;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.045em;
   background: light-dark(
     linear-gradient(to bottom, #09090b 0%, #27272a 60%, #52525b 100%),
     linear-gradient(to bottom, #ffffff 0%, #e4e4e7 58%, #9ca3af 100%)
