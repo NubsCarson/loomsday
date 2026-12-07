@@ -57,7 +57,7 @@
         <a class="obs-nav-link is-active" href="#directory-heading">Studios</a>
         <a class="obs-nav-link" href="/dayrecap" target="_blank" rel="noopener noreferrer">DayRecap</a>
         <button type="button" class="obs-nav-link" id="nav-agents-btn">Agents</button>
-        <button type="button" class="obs-nav-link" id="open-skill-btn">SKILL.md</button>
+        <a class="obs-nav-link" href="/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md</a>
       </nav>
 
       <div class="topbar-actions">
@@ -195,7 +195,6 @@
         <div class="skill-banner-actions">
           <button type="button" class="btn btn-primary obs-raised-btn" id="run-agent-btn">Run in Agent</button>
           <button type="button" class="btn btn-secondary" id="copy-command-btn">Copy Command</button>
-          <button type="button" class="btn btn-secondary" id="banner-skill-btn">Inspect Skill</button>
         </div>
       </section>
     </div>
@@ -233,35 +232,6 @@
       <span class="popover-check" aria-hidden="true"></span>
     </button>
   </div>
-
-  <!-- Native Dialog: Universal Agent Skill Modal -->
-  <dialog id="skill-dialog" class="dir-dialog" closedby="any" aria-labelledby="skill-dialog-title">
-    <div class="dialog-header">
-      <div>
-        <h2 id="skill-dialog-title" class="dialog-title">Universal Agent Skill</h2>
-        <p class="dialog-sub">Hardware-detecting cinema production and VibeStack formal-methods skill suite.</p>
-      </div>
-      <button type="button" class="icon-btn" id="close-skill-btn" aria-label="Close skill dialog">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
-    </div>
-    <div class="skill-tabs" role="tablist" aria-label="Universal skill files">
-      <button type="button" class="skill-tab" role="tab" aria-selected="true" data-skill-tab="command">One-Line Command</button>
-      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="general">General SKILL.md</button>
-      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="probe">probe.mjs</button>
-      <button type="button" class="skill-tab" role="tab" aria-selected="false" data-skill-tab="media">media-fetch.mjs</button>
-    </div>
-    <div class="dialog-body">
-      <div class="skill-meta-row">
-        <span id="skill-file-path" class="mono-tag">/SKILL.md</span>
-        <div class="skill-meta-actions">
-          <button type="button" class="btn btn-sm btn-secondary" id="skill-copy-btn">Copy</button>
-          <a class="btn btn-sm btn-secondary" id="skill-download-link" href="/SKILL.md" download="SKILL.md">Download</a>
-        </div>
-      </div>
-      <pre id="skill-code-view" class="code-viewer"><code>Loading skill...</code></pre>
-    </div>
-  </dialog>
 
   <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 

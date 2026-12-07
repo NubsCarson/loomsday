@@ -23,21 +23,9 @@ const launcherInput = document.getElementById('launcher-input');
 const detectedPill = document.getElementById('detected-pill');
 const launcherSubmitLabel = document.getElementById('launcher-submit-label');
 const themePopover = document.getElementById('theme-popover');
-const skillDialog = document.getElementById('skill-dialog');
-const openSkillBtn = document.getElementById('open-skill-btn');
-const bannerSkillBtn = document.getElementById('banner-skill-btn');
-const closeSkillBtn = document.getElementById('close-skill-btn');
 const runAgentBtn = document.getElementById('run-agent-btn');
 const copyCommandBtn = document.getElementById('copy-command-btn');
-const skillCodeView = document.getElementById('skill-code-view');
-const skillFilePath = document.getElementById('skill-file-path');
-const skillCopyBtn = document.getElementById('skill-copy-btn');
-const skillDownloadLink = document.getElementById('skill-download-link');
 const toastRegion = document.getElementById('toast-region');
-
-const skillCache = new Map();
-let activeSkillTab = 'command';
-let activeSkillText = '';
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -211,7 +199,7 @@ document.querySelectorAll('[data-sample]').forEach((chip) => {
 });
 
 /* ============================================================================
-   UNIVERSAL AGENT SKILL MODAL (4 TABS)
+   ONE-LINE AGENT COMMAND HELPER
    ============================================================================ */
 function buildOneLineCommand() {
   const origin = window.location.origin;
@@ -222,73 +210,6 @@ function buildOneLineCommand() {
     return buildCompactSkillCommand({ origin: appUrl, input: raw });
   }
   return buildCompactSkillCommand({ origin });
-}
-
-const SKILL_TABS = {
-  command: {
-    pathLabel: 'One-Line Agent Command',
-    downloadHref: '/SKILL.md',
-    downloadName: 'SKILL.md',
-    load: async () => buildOneLineCommand(),
-  },
-  general: {
-    pathLabel: '/SKILL.md',
-    downloadHref: '/SKILL.md',
-    downloadName: 'SKILL.md',
-    load: async () => fetchSkillText('/SKILL.md'),
-  },
-  probe: {
-    pathLabel: '/skills/probe.mjs',
-    downloadHref: '/skills/probe.mjs',
-    downloadName: 'probe.mjs',
-    load: async () => fetchSkillText('/skills/probe.mjs'),
-  },
-  media: {
-    pathLabel: '/skills/media-fetch.mjs',
-    downloadHref: '/skills/media-fetch.mjs',
-    downloadName: 'media-fetch.mjs',
-    load: async () => fetchSkillText('/skills/media-fetch.mjs'),
-  },
-};
-
-async function fetchSkillText(urlPath) {
-  if (skillCache.has(urlPath)) return skillCache.get(urlPath);
-  const res = await fetch(urlPath);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const text = await res.text();
-  skillCache.set(urlPath, text);
-  return text;
-}
-
-async function selectSkillTab(tabId) {
-  const cfg = SKILL_TABS[tabId] || SKILL_TABS.command;
-  activeSkillTab = tabId;
-
-  document.querySelectorAll('[data-skill-tab]').forEach((btn) => {
-    btn.setAttribute('aria-selected', String(btn.dataset.skillTab === tabId));
-  });
-
-  if (skillFilePath) skillFilePath.textContent = cfg.pathLabel;
-  if (skillDownloadLink) {
-    skillDownloadLink.href = cfg.downloadHref;
-    skillDownloadLink.download = cfg.downloadName;
-  }
-  if (skillCodeView) skillCodeView.textContent = 'Loading...';
-
-  try {
-    const content = await cfg.load();
-    activeSkillText = content;
-    if (skillCodeView) skillCodeView.textContent = content;
-  } catch (err) {
-    activeSkillText = '';
-    if (skillCodeView) skillCodeView.textContent = `Failed to load ${cfg.pathLabel}: ${err.message}`;
-  }
-}
-
-function openSkillModal(tabId = 'command') {
-  if (!skillDialog) return;
-  if (!skillDialog.open) skillDialog.showModal();
-  selectSkillTab(tabId);
 }
 
 let dirAgentDialog = null;
@@ -615,9 +536,6 @@ function openDirAgentModal() {
   dlg.showModal();
 }
 
-openSkillBtn?.addEventListener('click', () => openSkillModal('command'));
-bannerSkillBtn?.addEventListener('click', () => openSkillModal('general'));
-closeSkillBtn?.addEventListener('click', () => skillDialog?.close());
 runAgentBtn?.addEventListener('click', () => openDirAgentModal());
 document.getElementById('hero-agent-btn')?.addEventListener('click', () => openDirAgentModal());
 document.getElementById('nav-agents-btn')?.addEventListener('click', () => openDirAgentModal());
@@ -660,17 +578,6 @@ if (statusBarsEl) {
 
 copyCommandBtn?.addEventListener('click', () => {
   copyText(buildOneLineCommand(), 'Agent command copied');
-});
-
-document.querySelectorAll('[data-skill-tab]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    selectSkillTab(btn.dataset.skillTab);
-  });
-});
-
-skillCopyBtn?.addEventListener('click', () => {
-  const text = activeSkillText || skillCodeView?.textContent || '';
-  if (text) copyText(text, `Copied ${SKILL_TABS[activeSkillTab]?.pathLabel || 'skill'}`);
 });
 
 /* ============================================================================

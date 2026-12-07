@@ -1027,7 +1027,6 @@ function getToolTabs(tool, sb) {
       return [
         { id: 'player', label: 'ShipLog Video', icon: 'film' },
         { id: 'commits', label: 'Commits', icon: 'gitCommit', count: raw.commits?.length || 0 },
-        { id: 'skill', label: 'SKILL.md', icon: 'terminal' },
       ];
     case 'prwalk':
       return [
@@ -1052,7 +1051,6 @@ function getToolTabs(tool, sb) {
       return [
         { id: 'player', label: 'tour.video', icon: 'film' },
         { id: 'architecture', label: 'architecture.map', icon: 'layers' },
-        { id: 'skill', label: 'SKILL.md', icon: 'fileText' },
       ];
     case 'dayrecap':
       return [
@@ -1217,7 +1215,7 @@ function renderTopbarChrome(tool, sb, isShare) {
           ${
             isShare
               ? `<a class="btn btn-sm btn-primary" href="/" data-nav-link>Make Your Own</a>`
-              : `<button type="button" class="btn btn-sm btn-secondary topbar-hide-sm" id="ws-top-skill-btn">${icon('terminal', 'icon-sm')}<span>SKILL.md</span></button>`
+              : `<a class="btn btn-sm btn-secondary topbar-hide-sm" href="/SKILL.md" target="_blank" rel="noopener noreferrer">${icon('terminal', 'icon-sm')}<span>SKILL.md</span></a>`
           }
           <button type="button" class="btn btn-sm btn-secondary" data-theme-trigger aria-haspopup="menu" aria-controls="theme-popover"></button>
         </div>
@@ -1548,11 +1546,6 @@ function renderActionBar(isShare) {
             </button>`
           : ''
       }
-      <div class="action-bar-spacer"></div>
-      <button type="button" class="btn btn-ghost" id="act-inspect-skill">
-        ${icon('fileCode', 'icon-sm')}
-        <span>Inspect SKILL.md</span>
-      </button>
     </div>`;
 }
 
@@ -2151,7 +2144,7 @@ function renderWorkspace() {
         <aside class="ide-activity-rail" aria-label="IDE activity bar">
           <button type="button" class="ide-rail-btn ${state.activeTab === 'player' ? 'is-active' : ''}" data-ws-tab="player" title="Video Tour">${icon('film')}</button>
           <button type="button" class="ide-rail-btn ${state.activeTab === 'architecture' ? 'is-active' : ''}" data-ws-tab="architecture" title="Architecture Map">${icon('layers')}</button>
-          <button type="button" class="ide-rail-btn ${state.activeTab === 'skill' ? 'is-active' : ''}" data-ws-tab="skill" title="SKILL.md">${icon('terminal')}</button>
+          <a class="ide-rail-btn" href="/SKILL.md" target="_blank" rel="noopener noreferrer" title="SKILL.md">${icon('terminal')}</a>
         </aside>
         <aside class="ide-explorer" aria-label="Repository file explorer">
           ${renderSidebarContent(tool, sb)}
@@ -3110,8 +3103,6 @@ function bindWorkspaceEvents(tool, isShare) {
     btn.addEventListener('click', handleOpenCardDialog);
   });
   document.getElementById('act-share-link')?.addEventListener('click', handleCreateShareLink);
-  document.getElementById('act-inspect-skill')?.addEventListener('click', () => openSkillDialog('app'));
-  document.getElementById('ws-top-skill-btn')?.addEventListener('click', () => openSkillDialog('app'));
 
   appEl.querySelector('[data-copy-panel]')?.addEventListener('click', () => {
     const code = document.getElementById('active-panel-code')?.textContent || '';

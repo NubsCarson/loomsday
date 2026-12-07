@@ -94,7 +94,7 @@ const APPS = [
   {
     id: 'dayrecap',
     port: APP_PORTS.dayrecap,
-    input: TOOLS.dayrecap.examples[0].value,
+    input: TOOLS.dayrecap.examples[1]?.value || 'torvalds',
     options: { window: '24h', aspect: '16:9', tone: 'standup' },
   },
 ];
